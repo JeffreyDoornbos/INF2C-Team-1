@@ -131,6 +131,7 @@ jobs:
             < "CargoHub_API_version_$VERSION.zip"
       - name: Check public V2 endpoints
         run: |
+          test "$(curl --silent --show-error --retry 5 --retry-delay 2 --output /dev/null --write-out '%{http_code}' http://145.24.237.22:80/api/v2/health)" = "200"
           curl --fail --retry 5 --retry-delay 2 http://145.24.237.22/api/v2/warehouses
           curl --fail --retry 5 --retry-delay 2 --output /dev/null http://145.24.237.22/api/v2/swagger/index.html
           curl --fail --retry 5 --retry-delay 2 --output /dev/null http://145.24.237.22/api/v2/swagger/v2/swagger.json
