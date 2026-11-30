@@ -65,6 +65,9 @@ if (app.Configuration.GetValue<bool?>("Swagger:Enabled") ?? app.Environment.IsDe
 
 // Map route endpoints to their respective controllers
 app.MapControllers();
+// Public liveness check for external monitoring; database readiness is checked separately.
+app.MapGet($"/api/{apiVersion}/health", () => Results.Ok(new { status = "ok", version = apiVersion }))
+    .AllowAnonymous();
 app.MapGet($"/api/{apiVersion}", () => Results.Ok(new
 {
     version = apiVersion,
