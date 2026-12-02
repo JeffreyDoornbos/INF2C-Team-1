@@ -1,0 +1,35 @@
+using CargoHub.Api.Security;
+using Microsoft.OpenApi;
+using Swashbuckle.AspNetCore.SwaggerGen;
+using System.Text.Json.Nodes;
+
+namespace CargoHub.Api.Documentation;
+
+/// <summary>Voegt na de bestaande voorbeeldfilters authenticatie, rechten en 401/403 aan Swagger toe.</summary>
+public sealed class RbacOperationFilter : IOperationFilter
+{
+    public void Apply(OpenApiOperation operation, OperationFilterContext context)
+    {
+        var resource = context.ApiDescription.RelativePath?.Split('/').ElementAtOrDefault(2) ?? "";
+        var management = AccessRules.ManagementResources.Contains(resource);
+        operation.Description += "\n\n**Toegang:** " + (management ? "alleen root" :
+            context.ApiDescription.HttpMethod is "GET" or "HEAD" ? "root, admin en user" : "root en admin") +
+            ", mits endpoint_access van de API-sleutel de actie toestaat.";
+        operation.Responses ??= new OpenApiResponses();
+        operation.Responses["401"] = new OpenApiResponse { Description = "API_KEY ontbreekt, is ongeldig of is ingetrokken; account is mogelijk inactief." };
+        operation.Responses["403"] = new OpenApiResponse { Description = "De accountrol of sleutelrechten staan deze actie niet toe." };
+        operation.Security = [new OpenApiSecurityRequirement
+        {
+            [new OpenApiSecuritySchemeReference(ApiKeyAuthenticationHandler.SchemeName, context.Document)] = []
+        }];
+        if (management && operation.RequestBody?.Content is { } content)
+        {
+            var sample = resource == "api_keys"
+                ? """{"app":"CargoHub dashboard","endpoint_access":{"items":{"GET":true},"warehouses":{"GET":true}}}"""
+                : context.ApiDescription.HttpMethod == "PUT"
+                    ? """{"name":"Demo gebruiker","email":"demo@example.invalid","role":"user","is_active":true}"""
+                    : """{"name":"Demo gebruiker","email":"demo@example.invalid","role":"user"}""";
+            foreach (var media in content.Values) media.Example = JsonNode.Parse(sample);
+        }
+    }
+}

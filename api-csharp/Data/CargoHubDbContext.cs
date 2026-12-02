@@ -23,10 +23,33 @@ public sealed class CargoHubDbContext(DbContextOptions<CargoHubDbContext> option
     public DbSet<ItemGroup> ItemGroups => Set<ItemGroup>();
     public DbSet<ItemLine> ItemLines => Set<ItemLine>();
     public DbSet<ItemType> ItemTypes => Set<ItemType>();
+    public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
 
     
     protected override void OnModelCreating(ModelBuilder model)
     {
+        model.Entity<Account>().ToTable("account", table =>
+        {
+            table.HasCheckConstraint("ck_account_role", "role IN ('root', 'admin', 'user')");
+            table.HasCheckConstraint("ck_account_name", "length(trim(name)) > 0");
+            table.HasCheckConstraint("ck_account_email", "email = lower(trim(email)) AND length(email) > 0");
+        });
+        model.Entity<Account>().Property(x => x.Name).HasMaxLength(120).IsRequired();
+        model.Entity<Account>().Property(x => x.Email).HasMaxLength(254).IsRequired();
+        model.Entity<Account>().Property(x => x.Role).HasMaxLength(16).IsRequired();
+        model.Entity<Account>().HasIndex(x => x.Email).IsUnique();
+        model.Entity<ApiKey>().ToTable("api_key", table =>
+            table.HasCheckConstraint("ck_api_key_access", "jsonb_typeof(endpoint_access) = 'object'"));
+        model.Entity<ApiKey>().Property(x => x.KeyHash).HasMaxLength(64).IsRequired();
+        model.Entity<ApiKey>().HasIndex(x => x.KeyHash).IsUnique();
+        model.Entity<ApiKey>().Property(x => x.App).HasMaxLength(120).IsRequired();
+        model.Entity<ApiKey>().Property(x => x.EndpointAccess)
+            .HasConversion(value => value.RootElement.GetRawText(),
+                value => System.Text.Json.JsonDocument.Parse(value, default(System.Text.Json.JsonDocumentOptions)))
+            .HasColumnType("jsonb").IsRequired();
+        model.Entity<ApiKey>().HasOne(x => x.Account).WithMany(x => x.ApiKeys).HasForeignKey(x => x.AccountId);
+
         model.Entity<Warehouse>().ToTable("warehouse");
         model.Entity<Location>().ToTable("location");
         model.Entity<Supplier>().ToTable("supplier");
