@@ -59,6 +59,12 @@ De verifier maakt een unieke lege database en verwijdert die na de test. Hij con
 
 Zie [CH-012: schema, besluiten en verificatie](../documentatie/CH-012-schema.md) en het [ERD](../documentatie/diagrammen/database_erd_efcore.md). De goedgekeurde schemaregels en de nog te bouwen procesregels staan expliciet in dat document.
 
+## Authenticatie en rollen
+
+Alle bedrijfs- en beheercontrollers vereisen `API_KEY`. `root` beheert accounts en sleutels; `admin` mag bedrijfsgegevens lezen en wijzigen; `user` mag alleen lezen. De `endpoint_access` van de sleutel beperkt deze rechten verder. Ontbrekende of ongeldige sleutel geeft 401, onvoldoende rechten 403. `/api/v2/health` blijft publiek voor monitoring. Lokaal is de standaardversie v1.
+
+Pas eerst de migraties toe en initialiseer expliciet één root-account volgens [FR-2-RBAC](../documentatie/FR-2-RBAC.md). Bestaande Python-sleutels worden niet stilzwijgend naar C# gekopieerd. Gebruik HTTPS buiten localhost.
+
 ## Artikelclassificaties controleren
 
 Met dezelfde aparte PostgreSQL-testinstantie en `CARGOHUB_TEST_ADMIN_CONNECTION`:
@@ -77,9 +83,9 @@ Start de API met de ingestelde PostgreSQL-verbinding en de bestaande migraties:
 dotnet run --project api-csharp --launch-profile http
 ```
 
-Open **http://localhost:5268/swagger**. De startprofielen openen deze pagina automatisch. Alle 77 huidige methode-padcombinaties staan gegroepeerd per onderwerp en auteur, inclusief de oude voorraadroute die altijd 404 geeft. Swagger toont de parameters en invoerschema’s. De oorspronkelijke demoacties en Anmols zending- en transferroutes bevatten daarnaast ingevulde voorbeelden en uitleg van het gedrag. Met **Try it out** en **Execute** stuur je echte aanvragen en zie je de statuscode en het antwoord van de server. Het OpenAPI-bestand staat op `/swagger/v1/swagger.json`.
+Open **http://localhost:5268/swagger**. De startprofielen openen deze pagina automatisch. Alle 83 huidige methode-padcombinaties staan gegroepeerd per onderwerp en auteur, inclusief de oude voorraadroute die altijd 404 geeft. Swagger toont de parameters en invoerschema’s. De oorspronkelijke demoacties en Anmols zending- en transferroutes bevatten daarnaast ingevulde voorbeelden en uitleg van het gedrag. Met **Try it out** en **Execute** stuur je echte aanvragen en zie je de statuscode en het antwoord van de server. Het OpenAPI-bestand staat op `/swagger/v1/swagger.json`.
 
-Swagger staat standaard aan in Development. Voor een expliciete demo buiten Development stel je `Swagger__Enabled=true` in. Met `Swagger__Enabled=false` kun je het uitschakelen. De documentatie voegt geen authenticatie toe; die ontbreekt momenteel nog in de API.
+Swagger staat standaard aan in Development. Voor een expliciete demo buiten Development stel je `Swagger__Enabled=true` in. Met `Swagger__Enabled=false` kun je het uitschakelen. De controllers vereisen nu een accountgebonden `API_KEY`. Klik in Swagger op **Authorize** en voer de sleutel in. Zie [RBAC en eerste root-account](../documentatie/FR-2-RBAC.md).
 
 ### Korte demonstratie voor de docent
 

@@ -14,8 +14,7 @@ Python-service op de hostpoort 8400 en `/api/v2` naar C#.
   de schoolfirewall poort 3000 tegenhoudt.
 - V1 blijft daarnaast rechtstreeks op de bestaande poort 8400 beschikbaar.
 
-De C# API gebruikt momenteel geen API-sleutelauthenticatie. De V1-sleutelcontrole
-blijft bij de Python-service. De testdata is bedoeld voor het schoolproject.
+De C# API vereist een accountgebonden `API_KEY`. De publieke `/api/v2/health` geeft 200 zonder sleutel. Swagger blijft leesbaar; uitvoeren van bedrijfs- en beheerrequests vereist **Authorize**. Gebruik hiervoor HTTPS. De V1-sleutelcontrole blijft bij de Python-service. Zie [RBAC en root-bootstrap](../../documentatie/FR-2-RBAC.md).
 PostgreSQL heeft geen publiek gepubliceerde poort.
 
 ## Pipeline
@@ -55,7 +54,7 @@ en `main`; builds en pull-request-tests draaien niet op de VPS-worker.
 4. EF-migraties worden toegepast. De 80.465 zakelijke JSON-records worden
    uitsluitend bij de eerste beginimport geladen. Latere deployments bewaren data.
 5. Docker bouwt het runtime-image en start de inactieve blauwe of groene API-slot.
-6. Databaseverbinding, magazijnen en V2 Swagger worden via HTTP gecontroleerd.
+6. Readiness (databaseverbinding), de publieke healthcheck en V2 Swagger worden gecontroleerd. Er wordt geen root-sleutel in de deployprobes opgeslagen.
 7. Pas daarna herlaadt Nginx de configuratie naar de nieuwe slot. De vorige
    container blijft beschikbaar om lopende requests af te ronden.
 
@@ -109,3 +108,9 @@ Voor een nieuwe VPS registreert een repositorybeheerder ook de deployrunner met
 runner-downloadmetadata inclusief SHA-256. Kopieer geen persoonlijk GitHub-token
 of VM-wachtwoord naar de worker. GitHub toont de worker onder Settings > Actions
 > Runners. De runner-service start automatisch na een herstart.
+
+## Eenmalige overgang naar RBAC
+
+Werk vóór de eerste RBAC-release ook `/opt/cargohub-v2/deploy.py` op de VPS bij vanuit deze map. Dit script wordt bij een normale release niet vervangen. De oude probe roept warehouses zonder sleutel aan en krijgt met RBAC een 401, waardoor hij de nieuwe versie terecht niet omschakelt.
+
+Rol daarna de release uit, voer het expliciete `--bootstrap-root`-commando uit op de actieve nieuwe container en sla de sleutel veilig op. Het databasewachtwoord en de deployment-SSH-sleutel blijven afzonderlijke geheimen. Zie de volledige procedure in [FR-2-RBAC](../../documentatie/FR-2-RBAC.md).

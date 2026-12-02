@@ -27,6 +27,7 @@ public sealed class DemoOperationFilter : IOperationFilter, IDocumentFilter
     public static string TagFor(string path)
     {
         var resource = path.Split('/').ElementAtOrDefault(2) ?? path;
+        if (resource is "accounts" or "api_keys") return "Accounts en API-sleutels - Jeffrey";
         return Resources.TryGetValue(resource, out var entry)
             ? $"{entry.Label} - {GroupAuthorFor(resource)}" : resource;
     }
@@ -34,12 +35,14 @@ public sealed class DemoOperationFilter : IOperationFilter, IDocumentFilter
     private static bool IsClassification(string resource) => resource is "item_groups" or "item_lines" or "item_types";
 
     private static string GroupAuthorFor(string resource) => IsClassification(resource) ? "Jeffrey"
+        : resource is "accounts" or "api_keys" ? "Jeffrey"
         : resource is "clients" or "suppliers" or "orders" ? "Ihssane"
         : resource is "shipments" or "transfers" ? "Anmol" : "Artur";
 
     private static string? AuthorFor(string? controller) => controller switch
     {
         "ItemGroupsController" or "ItemLinesController" or "ItemTypesController" => "Jeffrey Doornbos",
+        "AccountsController" or "ApiKeysController" => "Jeffrey Doornbos",
         "ClientsController" or "SuppliersController" or "OrdersController" or "OrderItemsController" => "Ihssane",
         "ShipmentsController" or "TransfersController" => "Anmol Haribhajan",
         "WarehousesController" or "LocationsController" or "ItemsController" or "InventoriesController" => "Artur",

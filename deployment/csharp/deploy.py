@@ -40,8 +40,9 @@ def probe(port):
             root = f'http://127.0.0.1:{port}'
             with urllib.request.urlopen(root+'/health/ready', timeout=3) as response:
                 assert json.load(response)['version'] == 'v2'
-            with urllib.request.urlopen(root+'/api/v2/warehouses', timeout=3) as response:
-                assert isinstance(json.load(response), list)
+            # Business endpoints now require an account key; never put a root key in probes.
+            with urllib.request.urlopen(root+'/api/v2/health', timeout=3) as response:
+                assert response.status == 200 and json.load(response)['status'] == 'ok'
             with urllib.request.urlopen(root+'/api/v2/swagger/v2/swagger.json', timeout=3) as response:
                 document = json.load(response)
                 assert document['info']['version'] == 'v2'
@@ -128,7 +129,7 @@ def main():
     except Exception:
         run(COMPOSE + ['logs', '--tail', '30', 'api-'+slot])
         raise
-    print('Candidate health, database read and V2 Swagger checks passed.', flush=True)
+    print('Candidate readiness, public health and V2 Swagger checks passed.', flush=True)
 
     config = BASE/'nginx/default.conf'
     previous_config = config.read_bytes() if config.exists() else None
