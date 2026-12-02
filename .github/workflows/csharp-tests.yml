@@ -52,7 +52,7 @@ jobs:
         run: python3 deployment/csharp/test-summary.py TestResults
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: csharp-test-results
           path: |
@@ -83,7 +83,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           bash deployment/csharp/build-release.sh "$version" "$RUNNER_TEMP/release"
       - name: Store release package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: CargoHub_API_version_${{ steps.package.outputs.version }}
           path: ${{ runner.temp }}/release/*
