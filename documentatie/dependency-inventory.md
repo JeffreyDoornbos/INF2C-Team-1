@@ -145,3 +145,22 @@ Dependabot alerts is ingeschakeld voor de repository. Tijdens de controle zijn e
 Op basis van de beschikbare Dependabot-meldingen zijn er momenteel geen bekende kwetsbare dependencies die actie vereisen.
 
 De controle wordt periodiek herhaald om nieuwe kwetsbaarheden tijdig te signaleren.
+
+## 11. CI-controles na dependency-updates (NFR-6.5)
+
+**Controledatum:** 2 december 2026
+
+### Automatische controles
+Dependency-update pull requests worden automatisch gecontroleerd via GitHub Actions.
+
+- **C# API:** de workflow `CargoHub CI and SSH deployment` voert `dotnet restore`, `dotnet build` en `dotnet test` uit tegen PostgreSQL.
+- **Dashboard:** de workflow `Administration dashboard checks` voert Python-unittests en JavaScript- en shell-syntaxcontroles uit wanneer relevante dashboardbestanden wijzigen.
+- Release- en VPS-deployjobs worden niet uitgevoerd voor pull requests. Deze worden pas uitgevoerd bij wijzigingen op `main`.
+
+### Resultaat
+Tijdens de beoordeling van Dependabot-updates zijn zowel succesvolle als mislukte CI-controles waargenomen. Zo slaagden de controles voor onder andere PR #117 en #118. PR #126 (Swashbuckle.AspNetCore 11) faalde door breaking changes in de code.
+
+### Conclusie
+De automatische build- en testcontroles maken zichtbaar wanneer een dependency-update problemen veroorzaakt. Een mislukte controle kan zo vóór integratie worden onderzocht en opgelost.
+
+Om te garanderen dat updates met mislukte controles niet kunnen worden gemerged, moeten de relevante statuschecks als verplichte controles zijn ingesteld in de branch protection of ruleset.
