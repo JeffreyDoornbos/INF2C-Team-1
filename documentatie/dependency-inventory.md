@@ -126,3 +126,22 @@ Op basis van deze inventarisatie worden de volgende werkzaamheden uitgevoerd:
 2. Dependabot configureren voor de relevante ecosystemen (NFR-6.3).
 3. Update-pull requests beoordelen en verwerken (NFR-6.4).
 4. CI-controles na dependency-updates uitvoeren (NFR-6.5).
+
+## 10. Kwetsbaarhedencontrole (NFR-6.2)
+
+**Controledatum:** 2 december 2026  
+**Gebruikte tool:** GitHub Dependabot alerts
+
+### Resultaat
+Dependabot alerts is ingeschakeld voor de repository. Tijdens de controle zijn er geen openstaande kwetsbaarheidsmeldingen gevonden.
+
+### Beoordeling
+- **Critical:** Geen meldingen.
+- **High:** Geen meldingen.
+- **Moderate:** Geen meldingen.
+- **Low:** Geen meldingen.
+
+### Conclusie
+Op basis van de beschikbare Dependabot-meldingen zijn er momenteel geen bekende kwetsbare dependencies die actie vereisen.
+
+De controle wordt periodiek herhaald om nieuwe kwetsbaarheden tijdig te signaleren.
