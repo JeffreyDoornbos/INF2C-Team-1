@@ -1,44 +1,74 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
-
 version: 2
 
 updates:
-  
-package-ecosystem: "nuget"
-  directories:
-"/api-csharp"
-"/tests/CargoHub.Api.Tests"
-"/api-csharp/Tests/CargoHub.Api.IntegrationTests"
-schedule:
-  interval: "weekly"
-  day: "monday"
-  time: "09:00"
-  timezone: "Europe/Amsterdam"
-open-pull-requests-limit: 5
+  - package-ecosystem: "nuget"
+    directory: "/api-csharp"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Europe/Amsterdam"
+    open-pull-requests-limit: 5
 
-  
-package-ecosystem: "docker"
-  directories:
-"/"
-"/deployment/csharp"
-"/deployment/dashboard"
-"/api-csharp/Tests"
-schedule:
-  interval: "weekly"
-  day: "monday"
-  time: "09:00"
-  timezone: "Europe/Amsterdam"
-open-pull-requests-limit: 5
+  - package-ecosystem: "nuget"
+    directory: "/tests/CargoHub.Api.Tests"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Europe/Amsterdam"
+    open-pull-requests-limit: 5
 
-  
-package-ecosystem: "github-actions"
-  directory: "/"
-  schedule:
-    interval: "weekly"
-    day: "monday"
-    time: "09:00"
-    timezone: "Europe/Amsterdam"
-  open-pull-requests-limit: 5
+  - package-ecosystem: "nuget"
+    directory: "/api-csharp/Tests/CargoHub.Api.IntegrationTests"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Europe/Amsterdam"
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Europe/Amsterdam"
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: "docker"
+    directory: "/deployment/csharp"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Europe/Amsterdam"
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: "docker"
+    directory: "/deployment/dashboard"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Europe/Amsterdam"
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: "docker"
+    directory: "/api-csharp/Tests"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Europe/Amsterdam"
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Europe/Amsterdam"
+    open-pull-requests-limit: 5
