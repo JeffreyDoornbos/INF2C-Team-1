@@ -108,7 +108,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Download the tested release package
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: CargoHub_API_version_${{ needs.release.outputs.version }}
           path: ${{ runner.temp }}/release
