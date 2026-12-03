@@ -40,19 +40,22 @@ builder.Services.AddAuthentication(ApiKeyAuthenticationHandler.SchemeName)
 builder.Services.AddAuthorization(options => options.AddPolicy(AccessRules.Policy,
     policy => policy.RequireAuthenticatedUser().AddRequirements(new CargoHubAccessRequirement())));
 builder.Services.AddSingleton<IAuthorizationHandler, CargoHubAccessHandler>();
-// Register the PII encryption service.
-builder.Services.AddSingleton<IPiiEncryptionService>(sp =>
+// NFR-5: Register PII encryption when explicitly enabled.
+if (builder.Configuration.GetValue<bool>("Encryption:Enabled"))
 {
-    var configuration = sp.GetRequiredService<IConfiguration>();
+    builder.Services.AddSingleton<IPiiEncryptionService>(sp =>
+    {
+        var configuration = sp.GetRequiredService<IConfiguration>();
 
-    var options = configuration
-        .GetSection(PiiEncryptionOptions.SectionName)
-        .Get<PiiEncryptionOptions>()
-        ?? throw new InvalidOperationException(
-            "Encryption configuration is missing.");
+        var options = configuration
+            .GetSection(PiiEncryptionOptions.SectionName)
+            .Get<PiiEncryptionOptions>()
+            ?? throw new InvalidOperationException(
+                "Encryption configuration is missing.");
 
-    return new PiiEncryptionService(options);
-});
+        return new PiiEncryptionService(options);
+    });
+}
 
 builder.Services.AddSwaggerGen(options =>
 {

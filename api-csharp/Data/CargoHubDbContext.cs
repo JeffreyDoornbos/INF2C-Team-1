@@ -1,11 +1,29 @@
 using System.Text.RegularExpressions;
 using CargoHub.Api.Domain;
+using CargoHub.Api.Data.Converters;
+using CargoHub.Api.Services.Security;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace CargoHub.Api.Data;
 
-public sealed class CargoHubDbContext(DbContextOptions<CargoHubDbContext> options) : DbContext(options)
+public sealed class CargoHubDbContext(
+    DbContextOptions<CargoHubDbContext> options,
+    IPiiEncryptionService? encryptionService = null)
+    : DbContext(options)
 {
+    internal IPiiEncryptionService? EncryptionService
+        => encryptionService;
+
+    protected override void OnConfiguring(
+        DbContextOptionsBuilder optionsBuilder)
+    {
+        base.OnConfiguring(optionsBuilder);
+
+        optionsBuilder.ReplaceService<
+            IModelCacheKeyFactory,
+            PiiModelCacheKeyFactory>();
+    }
 
     // DbSet properties provide database access for each domain entity
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
@@ -110,6 +128,55 @@ public sealed class CargoHubDbContext(DbContextOptions<CargoHubDbContext> option
         model.Entity<TransferItem>().HasIndex(x => new { x.TransferId, x.ItemId }).IsUnique();
         model.Entity<TransferItem>().HasOne<Transfer>().WithMany().HasForeignKey(x => x.TransferId);
         model.Entity<TransferItem>().HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId);
+
+        // NFR-5: Configure PII encryption for selected properties.
+        if (encryptionService is not null)
+        {
+            void Protect<TEntity>(string property, string field)
+                where TEntity : class
+            {
+                model.Entity<TEntity>()
+                    .Property<string>(property)
+                    .HasConversion(
+                        new PiiEncryptionConverter(encryptionService, field));
+            }
+
+            // Client personal data.
+            Protect<Client>(nameof(Client.Name), "client.name");
+            Protect<Client>(nameof(Client.Address), "client.address");
+            Protect<Client>(nameof(Client.City), "client.city");
+            Protect<Client>(nameof(Client.ZipCode), "client.zip_code");
+            Protect<Client>(nameof(Client.Province), "client.province");
+            Protect<Client>(nameof(Client.Country), "client.country");
+            Protect<Client>(nameof(Client.ContactName), "client.contact_name");
+            Protect<Client>(nameof(Client.ContactPhone), "client.contact_phone");
+            Protect<Client>(nameof(Client.ContactEmail), "client.contact_email");
+
+            // Supplier personal data.
+            Protect<Supplier>(nameof(Supplier.Name), "supplier.name");
+            Protect<Supplier>(nameof(Supplier.Address), "supplier.address");
+            Protect<Supplier>(nameof(Supplier.City), "supplier.city");
+            Protect<Supplier>(nameof(Supplier.ZipCode), "supplier.zip_code");
+            Protect<Supplier>(nameof(Supplier.Province), "supplier.province");
+            Protect<Supplier>(nameof(Supplier.Country), "supplier.country");
+            Protect<Supplier>(nameof(Supplier.ContactName), "supplier.contact_name");
+            Protect<Supplier>(nameof(Supplier.PhoneNumber), "supplier.phone_number");
+
+            // Warehouse personal data.
+            Protect<Warehouse>(nameof(Warehouse.Name), "warehouse.name");
+            Protect<Warehouse>(nameof(Warehouse.Address), "warehouse.address");
+            Protect<Warehouse>(nameof(Warehouse.City), "warehouse.city");
+            Protect<Warehouse>(nameof(Warehouse.ZipCode), "warehouse.zip_code");
+            Protect<Warehouse>(nameof(Warehouse.Province), "warehouse.province");
+            Protect<Warehouse>(nameof(Warehouse.Country), "warehouse.country");
+            Protect<Warehouse>(nameof(Warehouse.ContactName), "warehouse.contact_name");
+            Protect<Warehouse>(nameof(Warehouse.ContactPhone), "warehouse.contact_phone");
+            Protect<Warehouse>(nameof(Warehouse.ContactEmail), "warehouse.contact_email");
+
+            // Other potentially personal data.
+            Protect<Order>(nameof(Order.ShippingNotes), "order.shipping_notes");
+            Protect<Shipment>(nameof(Shipment.CarrierName), "shipment.carrier_name");
+        }
 
         foreach (var entity in model.Model.GetEntityTypes())
         {
