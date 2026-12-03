@@ -9,6 +9,8 @@ using System.Reflection;
 using CargoHub.Api.Security;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using CargoHub.Api.Configuration;
+using CargoHub.Api.Services.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 var apiVersion = builder.Configuration["Api:Version"] ?? "v1";
@@ -38,6 +40,19 @@ builder.Services.AddAuthentication(ApiKeyAuthenticationHandler.SchemeName)
 builder.Services.AddAuthorization(options => options.AddPolicy(AccessRules.Policy,
     policy => policy.RequireAuthenticatedUser().AddRequirements(new CargoHubAccessRequirement())));
 builder.Services.AddSingleton<IAuthorizationHandler, CargoHubAccessHandler>();
+// Register the PII encryption service.
+builder.Services.AddSingleton<IPiiEncryptionService>(sp =>
+{
+    var configuration = sp.GetRequiredService<IConfiguration>();
+
+    var options = configuration
+        .GetSection(PiiEncryptionOptions.SectionName)
+        .Get<PiiEncryptionOptions>()
+        ?? throw new InvalidOperationException(
+            "Encryption configuration is missing.");
+
+    return new PiiEncryptionService(options);
+});
 
 builder.Services.AddSwaggerGen(options =>
 {
