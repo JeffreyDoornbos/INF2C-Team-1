@@ -11,14 +11,14 @@ updates:
   schedule:
     interval: weekly
     day: monday
-    time: 09:00
+    time: "09:00"
     timezone: Europe/Amsterdam
   open-pull-requests-limit: 5
 - package-ecosystem: docker
   schedule:
     interval: weekly
     day: monday
-    time: 09:00
+    time: "09:00"
     timezone: Europe/Amsterdam
   open-pull-requests-limit: 5
   directory: /deployment/csharp
@@ -31,7 +31,7 @@ updates:
   schedule:
     interval: weekly
     day: monday
-    time: 09:00
+    time: "09:00"
     timezone: Europe/Amsterdam
   open-pull-requests-limit: 5
 - package-ecosystem: github-actions
@@ -39,6 +39,6 @@ updates:
   schedule:
     interval: weekly
     day: monday
-    time: 09:00
+    time: "09:00"
     timezone: Europe/Amsterdam
   open-pull-requests-limit: 5
