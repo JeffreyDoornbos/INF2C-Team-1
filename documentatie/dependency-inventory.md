@@ -39,7 +39,7 @@ De volgende directe NuGet-dependencies zijn aangetroffen in de `.csproj`-bestand
 | xunit | 2.9.3 |
 | xunit.runner.visualstudio | 4.0.1 |
 
-### 3.3 Integration tests – `api-csharp/Tests/CargoHub.Api.IntegrationTests`
+### 3.3 Integration tests – `api-csharp/Tests/CargoHub.Api.IntegrationTests.csproj`
 
 | Package | Versie |
 |---|---:|
@@ -210,3 +210,19 @@ PR #121 is door Dependabot gesloten omdat de update niet langer nodig was na and
 De Dependabot-updates zijn beoordeeld op versiecompatibiliteit, CI-resultaten en mogelijke breaking changes. Geschikte updates zijn gemerged. Updates met risico's of aanvullende vereisten zijn bewust uitgesteld en toegelicht in de betreffende pull requests.
 
 Zo worden dependency-updates gecontroleerd verwerkt in plaats van automatisch zonder beoordeling geïntegreerd.
+
+
+## 13. Eindcontrole en activering op main
+
+**Controledatum:** 4 december 2026
+
+- De configuratie wordt actief zodra `.github/dependabot.yml` in de standaardbranch `main` staat.
+- NuGet controleert de API, unit- en integratietests en de lokale `dotnet-ef`-tool. Het pad naar de integratietests is `/api-csharp/Tests`.
+- `docker` controleert het runtime-Dockerfile in `/deployment/csharp`. Service-images in de Compose-bestanden worden afzonderlijk gecontroleerd met `docker-compose`, ook in de test- en dashboardmappen.
+- Alle ecosystemen worden wekelijks op maandag om 09:00 uur (`Europe/Amsterdam`) gecontroleerd, met maximaal vijf open versie-update-PR's per ecosysteem.
+- `main` vereist een pull request en een geslaagde `Build and test with PostgreSQL`-check van GitHub Actions. Dit geldt ook voor beheerders; force-pushes en verwijderen van main zijn geblokkeerd. Een afzonderlijke reviewgoedkeuring is niet verplicht ingesteld.
+- De Dependabot-alerts zijn opnieuw opgevraagd: er zijn op deze controledatum geen openstaande meldingen. Dit is geen garantie dat alle dependencies kwetsbaarheidsvrij zijn.
+- De redenen voor het uitstellen van PR's #113, #115, #116, #119 en #126 zijn in de documentatie én in Arturs PR-opmerkingen gecontroleerd. Deze updates worden in deze afronding niet gemerged of gesloten.
+- De configuratie bevat geen automatische merge-instelling. Toekomstige updates doorlopen dezelfde PR- en CI-controles; de uitgestelde compatibiliteitsvragen blijven apart beoordeeld worden.
+
+Referenties: [Dependabot-configuratie](https://docs.github.com/en/code-security/concepts/supply-chain-security/about-the-dependabot-yml-file) en [ondersteunde ecosystemen, inclusief Docker Compose](https://docs.github.com/en/code-security/reference/supply-chain-security/supported-ecosystems-and-repositories).

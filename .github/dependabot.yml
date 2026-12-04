@@ -1,37 +1,44 @@
-
+# Version updates are activated from the default branch (main).
+# Update PRs require review and successful CI; nothing is merged automatically.
 version: 2
-
 updates:
-  - package-ecosystem: "nuget"
-    directories:
-      - "/api-csharp"
-      - "/tests/CargoHub.Api.Tests"
-      - "/api-csharp/Tests/CargoHub.Api.IntegrationTests"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Europe/Amsterdam"
-    open-pull-requests-limit: 5
-
-  - package-ecosystem: "docker"
-    directories:
-      - "/"
-      - "/deployment/csharp"
-      - "/deployment/dashboard"
-      - "/api-csharp/Tests"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Europe/Amsterdam"
-    open-pull-requests-limit: 5
-
-  - package-ecosystem: "github-actions"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Europe/Amsterdam"
-    open-pull-requests-limit: 5
+- package-ecosystem: nuget
+  directories:
+  - /api-csharp
+  - /tests/CargoHub.Api.Tests
+  - /api-csharp/Tests
+  - /.config
+  schedule:
+    interval: weekly
+    day: monday
+    time: 09:00
+    timezone: Europe/Amsterdam
+  open-pull-requests-limit: 5
+- package-ecosystem: docker
+  schedule:
+    interval: weekly
+    day: monday
+    time: 09:00
+    timezone: Europe/Amsterdam
+  open-pull-requests-limit: 5
+  directory: /deployment/csharp
+- package-ecosystem: docker-compose
+  directories:
+  - /
+  - /deployment/csharp
+  - /deployment/dashboard
+  - /api-csharp/Tests
+  schedule:
+    interval: weekly
+    day: monday
+    time: 09:00
+    timezone: Europe/Amsterdam
+  open-pull-requests-limit: 5
+- package-ecosystem: github-actions
+  directory: /
+  schedule:
+    interval: weekly
+    day: monday
+    time: 09:00
+    timezone: Europe/Amsterdam
+  open-pull-requests-limit: 5
