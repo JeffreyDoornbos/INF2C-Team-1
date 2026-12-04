@@ -1,7 +1,7 @@
 # Disposable LOCAL test database, never use for production data.
 services:
   schema-postgres:
-    image: postgres:17
+    image: postgres:19
     ports:
       - "127.0.0.1:55432:5432"
     environment:
