@@ -1,7 +1,7 @@
 name: cargohub-admin
 services:
   https:
-    image: nginx:1.28-alpine
+    image: nginx:1.31-alpine
     network_mode: host
     restart: unless-stopped
     read_only: true
