@@ -106,6 +106,8 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 var app = builder.Build();
+// NFR-5: Validate database protection before starting the API.
+await PiiStartupValidator.ValidateAsync(app.Configuration);
 
 if (args.Contains("--bootstrap-root", StringComparer.Ordinal))
 {
