@@ -25,6 +25,8 @@ if (piiCommands.Length > 1 ||
 var builder = WebApplication.CreateBuilder(
     args.Where(argument => !PiiMigrationCommands.IsCommand(argument)).ToArray());
 
+// NFR-5: Return generic error responses.
+builder.Services.AddProblemDetails();
 if (piiCommands.Length == 1)
 {
     await PiiMigrationCommands.ExecuteAsync(
@@ -50,9 +52,16 @@ builder.Services.AddControllers(options => options.Conventions.Add(new ApiVersio
     });
 
 // Configure PostgreSQL connection string for Entity Framework Core
-builder.Services.AddDbContext<CargoHubDbContext>(options => options.UseNpgsql(
-    builder.Configuration.GetConnectionString("CargoHub")
-    ?? throw new InvalidOperationException("Configure ConnectionStrings__CargoHub.")));
+builder.Services.AddDbContext<CargoHubDbContext>(options => options
+    .UseNpgsql(new Npgsql.NpgsqlConnectionStringBuilder(
+        builder.Configuration.GetConnectionString("CargoHub")
+        ?? throw new InvalidOperationException("Configure ConnectionStrings__CargoHub."))
+    {
+        IncludeErrorDetail = false,
+        LogParameters = false
+    }.ConnectionString)
+    .EnableSensitiveDataLogging(false)
+    .EnableDetailedErrors(false));
 
 builder.Services.AddScoped<ShipmentItemStore>();
 builder.Services.AddScoped<ShipmentService>();
@@ -130,6 +139,24 @@ if (app.Configuration.GetValue<bool?>("Swagger:Enabled") ?? app.Environment.IsDe
         options.EnableFilter();
     });
 }
+
+// NFR-5: Prevent caching of sensitive API responses.
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api"))
+    {
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return Task.CompletedTask;
+        });
+    }
+
+    await next();
+});
+
+// NFR-5: Prevent internal exception details in API responses.
+app.UseExceptionHandler();
 
 // Authentication and authorization.
 app.UseAuthentication();
