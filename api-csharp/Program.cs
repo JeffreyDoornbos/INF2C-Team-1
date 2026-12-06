@@ -1,3 +1,4 @@
+using CargoHub.Api.AccessLogging;
 using System.Text.Json;
 using CargoHub.Api.Data;
 using CargoHub.Api.Services;
@@ -48,7 +49,19 @@ builder.Services.AddSwaggerGen(options =>
     options.DocumentFilter<DemoOperationFilter>();
 });
 
+builder.Services.AddOptions<AccessLogOptions>()
+    .Bind(builder.Configuration.GetSection(AccessLogOptions.Section))
+    .Validate(options => !string.IsNullOrWhiteSpace(options.Directory), "AccessLog:Directory is required.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+builder.Services.AddSingleton<DailyAccessLogWriter>();
+
 var app = builder.Build();
+
+// Routing selects the safe template; access logging observes final server completion.
+// Future authentication/authorization must run after this middleware to include denied requests.
+app.UseRouting();
+app.UseMiddleware<AccessLogMiddleware>();
 
 // Enable locally by default; a deployed demo can opt in with Swagger__Enabled=true.
 if (app.Configuration.GetValue<bool?>("Swagger:Enabled") ?? app.Environment.IsDevelopment())

@@ -1,0 +1,45 @@
+{
+  "checked_on": "2026-12-06",
+  "scope": "Actual CargoHub Program.cs on local Kestrel; no PostgreSQL connection required for these routes. Docker runtime not tested.",
+  "requests": [
+    {
+      "path": "/api/v2/health",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "body": "{\"status\":\"ok\",\"version\":\"v2\"}"
+    },
+    {
+      "path": "/api/v2",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "body": "{\"version\":\"v2\",\"build\":\"1.0.0+8d14edaab307baefebcd70ee21e94b654886c94e\",\"swagger\":\"/api/v2/swagger/index.html\"}"
+    },
+    {
+      "path": "/api/v1/health",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "body": ""
+    },
+    {
+      "path": "/api/v2/missing?token=SYNTHETIC_SECRET",
+      "method": "POST",
+      "status": 404,
+      "expected": 404,
+      "body": ""
+    },
+    {
+      "path": "/api/v2/health",
+      "method": "POST",
+      "status": 405,
+      "expected": 405,
+      "body": ""
+    }
+  ],
+  "access_records": 5,
+  "schema_file_sha256": "b678d424920c76343b97fd4a9cd5cd633e03e57c8fed4bd7a8a106298a575ccc",
+  "log_file": "access-06-12-2026.log",
+  "log_sha256": "85039fbe7e6972e4909b3f5a4650eec7b06bcdbe6dfb3987d37fc02e3b93e416"
+}

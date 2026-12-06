@@ -6,9 +6,9 @@ Issue [#73](https://github.com/JeffreyDoornbos/INF2C-Team-1/issues/73), onderdee
 
 Met een access-log moet een beheerder kunnen zien wanneer een API-aanvraag plaatsvond, welk endpoint is aangesproken, welk geverifieerd account en welke rollen bekend waren, en hoe de aanvraag eindigde. Het formaat gebruikt vaste velden en gebeurtenisnamen. Het bevat geen API-sleutels, tokens, bodies of onnodige persoonsgegevens.
 
-Deze subtaak definieert het contract, het [JSON-schema](access-logs/access-log.schema.json) en de [voorbeeldrecords](access-logs/access-log.examples.jsonl). Het schrijven van dagelijkse bestanden hoort bij #74, de implementatie van geheimenwering bij #75, het audit-endpoint bij #76 en autorisatie/integratietests bij #77. Een vastgelegd formaat betekent dus niet dat de applicatie de logs nu al produceert.
+Deze subtaak definieert het contract, het [JSON-schema](access-logs/access-log.schema.json) en de [voorbeeldrecords](access-logs/access-log.examples.jsonl). Het schrijven van dagelijkse bestanden hoort bij #74, de implementatie van geheimenwering bij #75, het audit-endpoint bij #76 en autorisatie/integratietests bij #77. De runtime-implementatie staat beschreven in [NFR 3.2](NFR-3.2-dagelijkse-access-logs.md).
 
-De huidige C#-opstartcode heeft geen authenticatie-/autorisatiemiddleware en nog geen gestructureerde access-logger. De twee bestaande transferberichten zijn applicatielogs, geen access-records. Daarom verzinnen we geen account-ID of rol. Tot betrouwbare authenticatie beschikbaar is, worden die velden `account_id: -1` en `roles: ["undefined"]`.
+De codebasis van #73 had geen authenticatie-/autorisatiemiddleware of gestructureerde access-logger. #74 voegt de logger toe; authenticatie blijft een afzonderlijke taak. De twee bestaande transferberichten zijn applicatielogs, geen access-records. Daarom verzinnen we geen account-ID of rol. Tot betrouwbare authenticatie beschikbaar is, worden die velden `account_id: -1` en `roles: ["undefined"]`.
 
 ## Verwerkte ophelderingen van de docent
 
@@ -26,7 +26,7 @@ Er is geen aantal bewaardagen afgesproken. Ook de fysieke opslagbescherming en e
 
 Eén volledig JSON-object per afgesloten aanvraag, op één fysieke regel, UTF-8 zonder BOM. Dit is JSON Lines / NDJSON, zonder arraywrapper, lege regels of meerregelige pretty-print. Iedere regel eindigt met een newline. De velden gebruiken snake_case. De volgorde in onderstaande voorbeelden wordt aanbevolen voor leesbaarheid; JSON-objectvolgorde is inhoudelijk niet van belang.
 
-De docent noemt dagelijkse batching. Als concrete uitwerking voor #74 gebruiken we `access-YYYY-MM-DD.jsonl`. De datum komt uit de UTC-timestamp van het record. Een aanvraag die voor middernacht begint en erna eindigt, komt in het bestand van de einddatum. De daadwerkelijke map, Docker-volume, gelijktijdige schrijftoegang, rotatie en bewaartermijn worden in de vervolgtaken uitgewerkt; dit document kiest geen onbevestigde productie-bewaartermijn.
+De docent noemt dagelijkse batching. Issue #74 schrijft als bestandsnaam voor `access-dd-mm-yyyy.log`. De datum komt uit de UTC-timestamp van het record. Een aanvraag die voor middernacht begint en erna eindigt, komt in het bestand van de einddatum. Map, Docker-volumes, gelijktijdige schrijftoegang en rotatie zijn uitgewerkt in [NFR 3.2](NFR-3.2-dagelijkse-access-logs.md). Bewaartermijn blijft open; dit document kiest geen onbevestigde productie-bewaartermijn.
 
 ## Velden
 

@@ -6,6 +6,7 @@ x-api: &api
     ASPNETCORE_ENVIRONMENT: Production
     ASPNETCORE_URLS: http://+:8080
     Api__Version: v2
+    AccessLog__Directory: /app/logs/access
     Swagger__Enabled: 'true'
     Swagger__RoutePrefix: api/v2/swagger
     ConnectionStrings__CargoHub: Host=db;Port=5432;Database=cargohub_v2;Username=cargohub;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the server .env}
@@ -47,12 +48,16 @@ services:
   api-blue:
     <<: *api
     image: ${CARGOHUB_IMAGE_BLUE:-cargohub-api:uninitialized}
+    volumes:
+      - access-logs-blue:/app/logs/access
     ports:
       - '127.0.0.1:8501:8080'
 
   api-green:
     <<: *api
     image: ${CARGOHUB_IMAGE_GREEN:-cargohub-api:uninitialized}
+    volumes:
+      - access-logs-green:/app/logs/access
     ports:
       - '127.0.0.1:8502:8080'
 
@@ -75,3 +80,5 @@ services:
 
 volumes:
   postgres-data:
+  access-logs-blue:
+  access-logs-green:
