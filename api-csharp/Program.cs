@@ -12,7 +12,27 @@ using Microsoft.AspNetCore.Authorization;
 using CargoHub.Api.Configuration;
 using CargoHub.Api.Services.Security;
 
-var builder = WebApplication.CreateBuilder(args);
+// NFR-5: Handle PII migration commands without starting the API.
+var piiCommands = args.Where(PiiMigrationCommands.IsCommand).ToArray();
+
+if (piiCommands.Length > 1 ||
+    (piiCommands.Length == 1 && args.Contains("--bootstrap-root", StringComparer.Ordinal)))
+{
+    throw new InvalidOperationException(
+        "Run only one maintenance command at a time.");
+}
+
+var builder = WebApplication.CreateBuilder(
+    args.Where(argument => !PiiMigrationCommands.IsCommand(argument)).ToArray());
+
+if (piiCommands.Length == 1)
+{
+    await PiiMigrationCommands.ExecuteAsync(
+        piiCommands[0], builder.Configuration);
+
+    return;
+}
+
 var apiVersion = builder.Configuration["Api:Version"] ?? "v1";
 if (!System.Text.RegularExpressions.Regex.IsMatch(apiVersion, @"^v[1-9][0-9]*$")){
     throw new InvalidOperationException("Api:Version must be v1, v2, ...");}
