@@ -8,8 +8,12 @@ public sealed class Account
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
+    // NFR-5: Keyed hash used to enforce email uniqueness
+    [JsonIgnore]
+    public string? EmailLookupHash { get; set; }
     public string Role { get; set; } = "user";
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
-    [JsonIgnore] public List<ApiKey> ApiKeys { get; set; } = [];
+    [JsonIgnore]
+    public List<ApiKey> ApiKeys { get; set; } = [];
 }

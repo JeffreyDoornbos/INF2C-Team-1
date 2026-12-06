@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Apply a verified release through Compose, switching the proxy only after V2 is ready."""
+import base64
 import datetime
 import hashlib
 import json
@@ -100,17 +101,51 @@ def main():
     env = dict(line.split('=', 1) for line in (BASE/'.env').read_text().splitlines() if '=' in line)
     run(COMPOSE + ['up', '-d', '--wait', '--wait-timeout', '120', 'db'])
 
+    # NFR-5: the first encrypted release requires an explicit maintenance window.
+    migration_sql = (release/'migrations.sql').read_text()
+    pii_release = '20261206173404_AddAccountPiiEncryption' in migration_sql
+    protected_count = int(sql("SELECT count(*) FROM pg_constraint c "
+                              "JOIN pg_class t ON t.oid = c.conrelid "
+                              "JOIN pg_namespace n ON n.oid = t.relnamespace "
+                              "WHERE n.nspname = 'public' AND c.contype = 'c' "
+                              "AND c.convalidated AND left(c.conname, 7) = 'ck_pii_';",
+                              capture=True).strip())
+    cutover = env.get('CARGOHUB_PII_CUTOVER') == 'true'
+    pending = BASE/'pii-cutover-pending'
+    if (protected_count or cutover or pending.exists()) and not pii_release:
+        raise RuntimeError('Refusing a release without PII support during/after PII cutover.')
+    if pii_release:
+        if env.get('CARGOHUB_PII_ENABLED') != 'true':
+            raise RuntimeError('PII encryption must be configured before this release.')
+        for name in ('CARGOHUB_PII_AES_KEY', 'CARGOHUB_PII_EMAIL_KEY'):
+            try:
+                key = base64.b64decode(env.get(name, ''), validate=True)
+                if len(key) != 32:
+                    raise ValueError()
+            except ValueError:
+                raise RuntimeError('A required PII key is missing or invalid.') from None
+        if env['CARGOHUB_PII_AES_KEY'] == env['CARGOHUB_PII_EMAIL_KEY']:
+            raise RuntimeError('Use distinct PII encryption and email lookup keys.')
+        if (protected_count != 31 or pending.exists()) and not cutover:
+            raise RuntimeError('Explicit PII cutover approval is required.')
+
+    if cutover:
+        # Build before stopping both slots; never fall back to a plaintext writer.
+        run(['docker', 'build', '--file', str(BASE/'Dockerfile'), '--tag', image, str(release)])
+        pending.touch(mode=0o600, exist_ok=True)
+        run(COMPOSE + ['stop', 'api-blue', 'api-green'])
+
     # Keep a restore point before schema changes. Deployment never resets the database.
     if sql("SELECT to_regclass('public.warehouse');", capture=True).strip():
         stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
         backup = BASE/'backups'/f'{stamp}-before-{version}.dump'
-        with backup.open('wb') as output:
+        with os.fdopen(os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb') as output:
             subprocess.run(COMPOSE + ['exec', '-T', 'db', 'pg_dump', '-U', 'cargohub',
                                       '-d', 'cargohub_v2', '-Fc'], stdout=output, check=True)
         backup.chmod(0o600)
         print('Database backup created.', flush=True)
     print('Applying idempotent EF migrations.', flush=True)
-    sql((release/'migrations.sql').read_text())
+    sql(migration_sql)
     sql('CREATE TABLE IF NOT EXISTS public.cargohub_seed_history (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP);')
     if not sql("SELECT 1 FROM public.cargohub_seed_history WHERE name='legacy-json';", capture=True).strip():
         print('Importing the original JSON test data once.', flush=True)
@@ -120,9 +155,20 @@ def main():
         print('Existing PostgreSQL data retained; initial import skipped.', flush=True)
 
     print(f'Building {image} and starting inactive slot {slot}.', flush=True)
-    run(['docker', 'build', '--file', str(BASE/'Dockerfile'), '--tag', image, str(release)])
+    if not cutover:
+        run(['docker', 'build', '--file', str(BASE/'Dockerfile'), '--tag', image, str(release)])
     env[f'CARGOHUB_IMAGE_{slot.upper()}'] = image
     write_env(env)
+    if cutover:
+        maintenance = COMPOSE + ['run', '--rm', '--no-deps', '-T',
+            '-e', 'Encryption__Migration__AllowNonTestDatabase=true',
+            '-e', 'Encryption__Migration__ApprovedHost=db',
+            '-e', 'Encryption__Migration__ApprovedPort=5432',
+            '-e', 'Encryption__Migration__ApprovedDatabase=cargohub_v2',
+            '-e', 'Encryption__Migration__ApprovedUsername=cargohub',
+            'api-'+slot]
+        for command in ('--migrate-pii-dry-run', '--migrate-pii', '--protect-pii'):
+            run(maintenance + [command])
     run(COMPOSE + ['up', '-d', '--no-deps', 'api-'+slot])
     try:
         probe(port)
@@ -143,7 +189,7 @@ def main():
         run(COMPOSE + ['exec', '-T', 'proxy', 'nginx', '-s', 'reload'])
         probe(80)
     except Exception:
-        if previous_config is not None:
+        if previous_config is not None and not cutover:
             config.write_bytes(previous_config)
             run(COMPOSE + ['exec', '-T', 'proxy', 'nginx', '-s', 'reload'])
         raise
@@ -152,6 +198,13 @@ def main():
                  'commit': manifest['commit'], 'previous': state.get('version'),
                  'deployed_at': datetime.datetime.now(datetime.timezone.utc).isoformat()}
     state_file.write_text(json.dumps(new_state, indent=2)+'\n')
+    if cutover:
+        # The old image must not be restarted, including by the Docker daemon.
+        other = 'green' if slot == 'blue' else 'blue'
+        run(COMPOSE + ['rm', '-f', 'api-'+other])
+        env.pop('CARGOHUB_PII_CUTOVER', None)
+        write_env(env)
+        pending.unlink(missing_ok=True)
     print(f'Deployed {version}. Active: {slot}. V2 and Swagger are reachable. V1 stays on Python.', flush=True)
 
 
