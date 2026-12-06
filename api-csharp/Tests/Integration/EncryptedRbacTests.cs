@@ -30,13 +30,23 @@ public sealed class EncryptedRbacTests
 
         var settings = new NpgsqlConnectionStringBuilder(adminConnection);
 
-        if (settings.Host != "127.0.0.1" ||
-            settings.Port != 55433 ||
-            settings.Database != "postgres" ||
-            settings.Username != "gdpr_test")
+        bool isLocalGdprServer =
+            settings.Host == "127.0.0.1" &&
+            settings.Port == 55433 &&
+            settings.Database == "postgres" &&
+            settings.Username == "gdpr_test";
+
+        bool isGitHubActionsServer =
+            Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
+            settings.Host == "localhost" &&
+            settings.Port == 5432 &&
+            settings.Database == "postgres" &&
+            settings.Username == "cargohub_ci";
+
+        if (!isLocalGdprServer && !isGitHubActionsServer)
         {
             throw new InvalidOperationException(
-                "Encrypted RBAC tests require the dedicated GDPR test server.");
+                "Encrypted RBAC tests require an approved test server.");
         }
 
         settings.Pooling = false;
