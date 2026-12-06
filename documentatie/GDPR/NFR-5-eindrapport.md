@@ -129,17 +129,17 @@ De implementatie is getest met xUnit, Entity Framework Core en PostgreSQL in Doc
 Na de uitbreiding van de migratieservices en deploymentconfiguratie zijn de relevante regressietests opnieuw uitgevoerd. Daarnaast zijn aanvullende tests voor databasedoelvalidatie en API-beveiliging toegevoegd.
 
 | Testcategorie | Uitgevoerd | Geslaagd | Mislukt |
-|---|---:|---:|---:|
-| GDPR unit- en databasetests, inclusief databasedoelvalidatie | 21 | 21 | 0 |
-| API-regressietests | 75 | 75 | 0 |
-| Aanvullende API-beveiligingstests | 3 | 3 | 0 |
-| **Totaal** | **99** | **99** | **0** |
+|---|-----------:|---------:|---:|
+| GDPR unit- en databasetests, inclusief databasedoelvalidatie |            |       22 | 0 |
+| API-regressietests |         75 |       75 | 0 |
+| Aanvullende API-beveiligingstests |          3 |        3 | 0 |
+| **Totaal** |    **100** |  **100** | **0** |
 
 Er zijn geen tests overgeslagen.
 
 De oorspronkelijke 75 API-integratietests omvatten 74 bestaande tests en één aanvullende integratietest voor RBAC met ingeschakelde encryptie.
 
-De 21 GDPR-tests bevatten onder andere tests voor encryptie, decryptie, databaseopslag, migratie, rollback, accountbeveiliging, databaseconstraints en databasedoelvalidatie.
+De 22 GDPR-tests bevatten onder andere tests voor encryptie, decryptie, databaseopslag, migratie, rollback, accountbeveiliging, databaseconstraints en databasedoelvalidatie.
 
 Ook de C#-build en de syntaxcontrole van het aangepaste Python-deploymentscript zijn succesvol uitgevoerd.
 
@@ -173,15 +173,15 @@ Ook de C#-build en de syntaxcontrole van het aangepaste Python-deploymentscript 
 
 #### Algemene acceptatiecriteria
 
-| Acceptatiecriterium | Resultaat |
-|---|---|
+| Acceptatiecriterium | Resultaat                                            |
+|---|------------------------------------------------------|
 | Alle gekoppelde sub-issues geïmplementeerd | Afgerond binnen de lokale ontwikkel- en testomgeving |
-| Functionaliteit geïntegreerd in de applicatie | Afgerond |
-| Relevante unit- en integratietests slagen | 99/99 geslaagd |
-| Beveiliging en autorisatie gecontroleerd | Afgerond binnen de geteste scenario's |
-| Foutafhandeling gecontroleerd | Afgerond voor de geteste foutscenario's |
-| Documentatie en configuratie-instructies bijgewerkt | Afgerond |
-| Centrale deployment en migratie | Gezamenlijke uitvoering en acceptatie vereist |
+| Functionaliteit geïntegreerd in de applicatie | Afgerond                                             |
+| Relevante unit- en integratietests slagen | 100/100 geslaagd                                     |
+| Beveiliging en autorisatie gecontroleerd | Afgerond binnen de geteste scenario's                |
+| Foutafhandeling gecontroleerd | Afgerond voor de geteste foutscenario's              |
+| Documentatie en configuratie-instructies bijgewerkt | Afgerond                                             |
+| Centrale deployment en migratie | Gezamenlijke uitvoering en acceptatie vereist        |
 
 ## 3. Migratie- en deploymentprocedure
 
@@ -307,9 +307,9 @@ De technische implementatie van encryptie, HMAC-hashing, datamigratie, databaseb
 
 In totaal zijn 30 databasevelden geselecteerd voor encryptie. Tijdens de lokale datamigratie zijn 11.317 relevante records gecontroleerd, 10.600 veldwaarden versleuteld en 31 aanvullende databaseconstraints geactiveerd.
 
-Tijdens de definitieve eindtesten zijn alle 99 relevante geautomatiseerde tests geslaagd, bestaande uit:
+Tijdens de definitieve eindtesten zijn alle 100 relevante geautomatiseerde tests geslaagd, bestaande uit:
 
-- 21 GDPR unit- en databasetests.
+- 22 GDPR unit- en databasetests.
 - 75 API-regressietests.
 - 3 aanvullende API-beveiligingstests.
 
