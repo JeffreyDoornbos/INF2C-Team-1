@@ -116,3 +116,7 @@ De aparte map [Tests](Tests/README.md) bevat PostgreSQL-integratietests voor de
 CI-pipeline, met een `summary` boven iedere test. Start beide testprojecten met
 `dotnet test CargoHub.sln --configuration Release` vanuit de repositoryhoofdmap.
 Zie de testinstructies voor de tijdelijke database en de vereiste omgevingsvariabele.
+
+## Access-logcontract NFR-3.1
+
+Het JSON-formaat, gebeurtenissen, onbekende identiteit (-1 en undefined), roottoegang tot audits en regels voor gegevensselectie zijn vastgelegd in [NFR-3.1 access-logformaat](../documentatie/NFR-3.1-access-logformaat.md). Het bijbehorende [JSON-schema](../documentatie/access-logs/access-log.schema.json) en de [JSON Lines-voorbeelden](../documentatie/access-logs/access-log.examples.jsonl) zijn bedoeld voor de implementatie in #74–#77. Deze documentatiestap voegt nog geen runtime-logger of authenticatie toe.
