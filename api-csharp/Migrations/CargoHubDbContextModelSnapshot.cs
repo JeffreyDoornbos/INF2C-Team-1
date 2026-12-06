@@ -39,9 +39,13 @@ namespace CargoHub.Api.Migrations
 
                     b.Property<string>("Email")
                         .IsRequired()
-                        .HasMaxLength(254)
-                        .HasColumnType("character varying(254)")
+                        .HasColumnType("text")
                         .HasColumnName("email");
+
+                    b.Property<string>("EmailLookupHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("email_lookup_hash");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
@@ -49,8 +53,7 @@ namespace CargoHub.Api.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)")
+                        .HasColumnType("text")
                         .HasColumnName("name");
 
                     b.Property<string>("Role")
@@ -62,13 +65,17 @@ namespace CargoHub.Api.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
+                        .IsUnique()
+                        .HasFilter("email_lookup_hash IS NULL");
+
+                    b.HasIndex("EmailLookupHash")
                         .IsUnique();
 
                     b.ToTable("account", null, t =>
                         {
-                            t.HasCheckConstraint("ck_account_email", "email = lower(trim(email)) AND length(email) > 0");
+                            t.HasCheckConstraint("ck_account_email", "(email_lookup_hash IS NULL AND email = lower(trim(email)) AND length(email) BETWEEN 1 AND 254) OR (email_lookup_hash IS NOT NULL AND email LIKE 'v1:%' AND email_lookup_hash ~ '^[0-9a-f]{64}$')");
 
-                            t.HasCheckConstraint("ck_account_name", "length(trim(name)) > 0");
+                            t.HasCheckConstraint("ck_account_name", "(email_lookup_hash IS NULL AND length(trim(name)) BETWEEN 1 AND 120) OR (email_lookup_hash IS NOT NULL AND name LIKE 'v1:%')");
 
                             t.HasCheckConstraint("ck_account_role", "role IN ('root', 'admin', 'user')");
                         });

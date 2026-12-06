@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Text.RegularExpressions;
 using CargoHub.Api.Domain;
 using CargoHub.Api.Data.Converters;
@@ -9,7 +10,8 @@ namespace CargoHub.Api.Data;
 
 public sealed class CargoHubDbContext(
     DbContextOptions<CargoHubDbContext> options,
-    IPiiEncryptionService? encryptionService = null)
+    IPiiEncryptionService? encryptionService = null,
+    EmailLookupHashService? emailLookupHashService = null)
     : DbContext(options)
 {
     internal IPiiEncryptionService? EncryptionService
@@ -44,19 +46,86 @@ public sealed class CargoHubDbContext(
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
 
-    
+    // NFR-5: Calculate email lookup hashes before saving accounts.
+    private void PrepareAccountPersonalData()
+    {
+        ChangeTracker.DetectChanges();
+
+        var accountEntries = ChangeTracker.Entries<Account>()
+            .Where(entry => entry.State == EntityState.Added || entry.State == EntityState.Modified)
+            .ToList();
+
+        foreach (var entry in accountEntries)
+        {
+            var account = entry.Entity;
+
+            if (encryptionService is null)
+            {
+                if (account.EmailLookupHash is not null)
+                {
+                    throw new InvalidOperationException(
+                        "Encrypted accounts cannot be modified without encryption.");
+                }
+
+                continue;
+            }
+
+            if (emailLookupHashService is null)
+            {
+                throw new InvalidOperationException(
+                    "Email lookup hash service is required.");
+            }
+
+            if (string.IsNullOrWhiteSpace(account.Name) || account.Name.Length > 120)
+            {
+                throw new InvalidOperationException("Invalid account name.");
+            }
+
+            string normalizedEmail = EmailLookupHashService.Normalize(account.Email);
+
+            if (normalizedEmail.Length > 254 || !new EmailAddressAttribute().IsValid(normalizedEmail))
+            {
+                throw new InvalidOperationException("Invalid account email.");
+            }
+
+            if (!string.Equals(account.Email, normalizedEmail, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Account email must be normalized.");
+            }
+
+            account.EmailLookupHash = emailLookupHashService.ComputeHash(normalizedEmail);
+        }
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        PrepareAccountPersonalData();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        PrepareAccountPersonalData();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.Entity<Account>().ToTable("account", table =>
         {
             table.HasCheckConstraint("ck_account_role", "role IN ('root', 'admin', 'user')");
-            table.HasCheckConstraint("ck_account_name", "length(trim(name)) > 0");
-            table.HasCheckConstraint("ck_account_email", "email = lower(trim(email)) AND length(email) > 0");
+            table.HasCheckConstraint("ck_account_name",
+                "(email_lookup_hash IS NULL AND length(trim(name)) BETWEEN 1 AND 120) OR (email_lookup_hash IS NOT NULL AND name LIKE 'v1:%')");
+            table.HasCheckConstraint("ck_account_email",
+                "(email_lookup_hash IS NULL AND email = lower(trim(email)) AND length(email) BETWEEN 1 AND 254) OR (email_lookup_hash IS NOT NULL AND email LIKE 'v1:%' AND email_lookup_hash ~ '^[0-9a-f]{64}$')");
         });
-        model.Entity<Account>().Property(x => x.Name).HasMaxLength(120).IsRequired();
-        model.Entity<Account>().Property(x => x.Email).HasMaxLength(254).IsRequired();
+        model.Entity<Account>().Property(x => x.Name).HasColumnType("text").IsRequired();
+        model.Entity<Account>().Property(x => x.Email).HasColumnType("text").IsRequired();
+        model.Entity<Account>().Property(x => x.EmailLookupHash).HasMaxLength(64).IsRequired(false);
         model.Entity<Account>().Property(x => x.Role).HasMaxLength(16).IsRequired();
-        model.Entity<Account>().HasIndex(x => x.Email).IsUnique();
+        model.Entity<Account>().HasIndex(x => x.Email).IsUnique().HasFilter("email_lookup_hash IS NULL");
+        model.Entity<Account>().HasIndex(x => x.EmailLookupHash).IsUnique();
         model.Entity<ApiKey>().ToTable("api_key", table =>
             table.HasCheckConstraint("ck_api_key_access", "jsonb_typeof(endpoint_access) = 'object'"));
         model.Entity<ApiKey>().Property(x => x.KeyHash).HasMaxLength(64).IsRequired();
@@ -176,6 +245,10 @@ public sealed class CargoHubDbContext(
             // Other potentially personal data.
             Protect<Order>(nameof(Order.ShippingNotes), "order.shipping_notes");
             Protect<Shipment>(nameof(Shipment.CarrierName), "shipment.carrier_name");
+
+            // Account personal data.
+            Protect<Account>(nameof(Account.Name), "account.name");
+            Protect<Account>(nameof(Account.Email), "account.email");
         }
 
         foreach (var entity in model.Model.GetEntityTypes())

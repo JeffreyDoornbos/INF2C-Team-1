@@ -14,11 +14,14 @@ using CargoHub.Api.Services.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 var apiVersion = builder.Configuration["Api:Version"] ?? "v1";
-if (!System.Text.RegularExpressions.Regex.IsMatch(apiVersion, @"^v[1-9][0-9]*$"))
-    throw new InvalidOperationException("Api:Version must be v1, v2, ...");
-var swaggerPrefix = (builder.Configuration["Swagger:RoutePrefix"] ?? "swagger").Trim('/');
+if (!System.Text.RegularExpressions.Regex.IsMatch(apiVersion, @"^v[1-9][0-9]*$")){
+    throw new InvalidOperationException("Api:Version must be v1, v2, ...");}
 
-// Register controllers and enforce snake_case JSON formatting to match Python API responses
+var swaggerPrefix =
+    (builder.Configuration["Swagger:RoutePrefix"] ?? "swagger")
+    .Trim('/');
+
+// Register controllers and enforce snake_case JSON formatting.
 builder.Services.AddControllers(options => options.Conventions.Add(new ApiVersionRouteConvention(apiVersion)))
     .AddJsonOptions(options =>
     {
@@ -38,23 +41,23 @@ builder.Services.AddScoped<TransferService>();
 builder.Services.AddAuthentication(ApiKeyAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthenticationHandler.SchemeName, _ => { });
 builder.Services.AddAuthorization(options => options.AddPolicy(AccessRules.Policy,
-    policy => policy.RequireAuthenticatedUser().AddRequirements(new CargoHubAccessRequirement())));
+        policy => policy.RequireAuthenticatedUser().AddRequirements(new CargoHubAccessRequirement())));
 builder.Services.AddSingleton<IAuthorizationHandler, CargoHubAccessHandler>();
-// NFR-5: Register PII encryption when explicitly enabled.
+// NFR-5: Register encryption and email hashing together.
 if (builder.Configuration.GetValue<bool>("Encryption:Enabled"))
 {
-    builder.Services.AddSingleton<IPiiEncryptionService>(sp =>
-    {
-        var configuration = sp.GetRequiredService<IConfiguration>();
+    var encryptionOptions = builder.Configuration
+        .GetSection(PiiEncryptionOptions.SectionName)
+        .Get<PiiEncryptionOptions>()
+        ?? throw new InvalidOperationException(
+            "Encryption configuration is missing.");
 
-        var options = configuration
-            .GetSection(PiiEncryptionOptions.SectionName)
-            .Get<PiiEncryptionOptions>()
-            ?? throw new InvalidOperationException(
-                "Encryption configuration is missing.");
+    builder.Services.AddSingleton<IPiiEncryptionService>(
+        new PiiEncryptionService(encryptionOptions));
 
-        return new PiiEncryptionService(options);
-    });
+    builder.Services.AddSingleton(
+        new EmailLookupHashService(
+            encryptionOptions.EmailLookupKey));
 }
 
 builder.Services.AddSwaggerGen(options =>
@@ -74,11 +77,11 @@ builder.Services.AddSwaggerGen(options =>
     options.OperationFilter<DemoOperationFilter>();
     options.DocumentFilter<DemoOperationFilter>();
     options.AddSecurityDefinition(ApiKeyAuthenticationHandler.SchemeName, new OpenApiSecurityScheme
-    {
-        Type = SecuritySchemeType.ApiKey, In = ParameterLocation.Header,
-        Name = ApiKeyAuthenticationHandler.HeaderName,
-        Description = "API-sleutel van je account. Vul uitsluitend de sleutel in, zonder Bearer-prefix."
-    });
+        {
+            Type = SecuritySchemeType.ApiKey, In = ParameterLocation.Header,
+            Name = ApiKeyAuthenticationHandler.HeaderName,
+            Description = "API-sleutel van je account. Vul uitsluitend de sleutel in, zonder Bearer-prefix."
+        });
     options.OperationFilter<RbacOperationFilter>();
 });
 
@@ -89,11 +92,11 @@ if (args.Contains("--bootstrap-root", StringComparer.Ordinal))
     await using var scope = app.Services.CreateAsyncScope();
     var created = await RootBootstrap.InitializeAsync(scope.ServiceProvider.GetRequiredService<CargoHubDbContext>(), app.Configuration);
     Console.WriteLine(created ? "Root account initialized. Keep the supplied API key in your secret store."
-        : "Accounts already exist. Bootstrap made no changes.");
+            : "Accounts already exist. Bootstrap made no changes.");
     return;
 }
 
-// Enable locally by default; a deployed demo can opt in with Swagger__Enabled=true.
+// Enable locally by default.
 if (app.Configuration.GetValue<bool?>("Swagger:Enabled") ?? app.Environment.IsDevelopment())
 {
     app.UseSwagger(options => options.RouteTemplate = $"{swaggerPrefix}/{{documentName}}/swagger.json");
@@ -106,22 +109,29 @@ if (app.Configuration.GetValue<bool?>("Swagger:Enabled") ?? app.Environment.IsDe
     });
 }
 
-// Map route endpoints to their respective controllers
+// Authentication and authorization.
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers().RequireAuthorization(AccessRules.Policy);
-// Public liveness check for external monitoring; database readiness is checked separately.
+// Public liveness check.
 app.MapGet($"/api/{apiVersion}/health", () => Results.Ok(new { status = "ok", version = apiVersion }))
     .AllowAnonymous();
 app.MapGet($"/api/{apiVersion}", () => Results.Ok(new
-{
-    version = apiVersion,
-    build = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
-    swagger = $"/{swaggerPrefix}/index.html"
-})).AllowAnonymous();
-app.MapGet("/health/ready", async (CargoHubDbContext db, CancellationToken ct) =>
-    await db.Database.CanConnectAsync(ct)
-        ? Results.Ok(new { status = "ready", version = apiVersion })
-        : Results.StatusCode(StatusCodes.Status503ServiceUnavailable)).AllowAnonymous();
+    {
+        version = apiVersion,
+        build = Assembly.GetExecutingAssembly().GetCustomAttribute<
+                AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion,
+        swagger = $"/{swaggerPrefix}/index.html"
+    }))
+    .AllowAnonymous();
+// Database readiness check.
+app.MapGet("/health/ready",
+    async (CargoHubDbContext db, CancellationToken ct) =>
+        await db.Database.CanConnectAsync(ct)
+            ? Results.Ok(new { status = "ready", version = apiVersion })
+            : Results.StatusCode(
+                StatusCodes.Status503ServiceUnavailable))
+    .AllowAnonymous();
 
 app.Run();

@@ -7,4 +7,6 @@ public sealed class PiiEncryptionOptions
     public string ActiveKeyId { get; set; } = string.Empty;
 
     public Dictionary<string, string> Keys { get; set; } = new();
+    // Separate secret for deterministic email lookup hashes.
+    public string EmailLookupKey { get; set; } = string.Empty;
 }
