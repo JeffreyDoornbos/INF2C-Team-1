@@ -109,3 +109,8 @@ Voor een nieuwe VPS registreert een repositorybeheerder ook de deployrunner met
 runner-downloadmetadata inclusief SHA-256. Kopieer geen persoonlijk GitHub-token
 of VM-wachtwoord naar de worker. GitHub toont de worker onder Settings > Actions
 > Runners. De runner-service start automatisch na een herstart.
+
+
+## Dagelijkse access logs
+
+Elke C#-slot bewaart JSON Lines in `/app/logs/access/access-dd-mm-yyyy.log` met een UTC-datum. De named volumes `access-logs-blue` en `access-logs-green` blijven bij containervervanging bestaan; delen van een schrijfvolume tussen processen wordt niet ondersteund. Het image bereidt de map voor de niet-root applicatiegebruiker voor. Zie [NFR 3.2](../../documentatie/NFR-3.2-dagelijkse-access-logs.md) voor het lokale Docker-testbewijs, controle na uitrol en herstel bij EventId 7401. Voor volledige audits moeten beide slotvolumes worden meegenomen. De bewaartermijn is nog niet vastgesteld; deze implementatie verwijdert geen oude logs.

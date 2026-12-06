@@ -1,0 +1,12 @@
+{
+  "checked_on": "2026-12-06",
+  "validator": "jsonschema 4.25.1 / Draft 2020-12 + FormatChecker",
+  "schema_sha256": "b678d424920c76343b97fd4a9cd5cd633e03e57c8fed4bd7a8a106298a575ccc",
+  "runtime_sample_sha256": "85039fbe7e6972e4909b3f5a4650eec7b06bcdbe6dfb3987d37fc02e3b93e416",
+  "runtime_records_checked": 5,
+  "runtime_records_valid": 5,
+  "scope": "Five actual local CargoHub API records and four records from isolated Docker blue/green storage test. No business-data migration or VPS deployment assurance.",
+  "docker_results_sha256": "4bd9ea14363de36672d2269e7f562c3d051341e027e6f2fa2fe1819a60700075",
+  "docker_records_checked": 4,
+  "docker_records_valid": 4
+}
