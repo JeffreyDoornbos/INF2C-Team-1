@@ -39,6 +39,8 @@ public static class PiiMigrationCommands
             ?? throw new InvalidOperationException(
                 "Encryption configuration is missing.");
 
+        var approvedTarget = PiiMigrationTarget.FromConfiguration(configuration);
+
         var encryptionService =
             new PiiEncryptionService(options);
 
@@ -49,7 +51,7 @@ public static class PiiMigrationCommands
         {
             var protectionService =
                 new PiiDatabaseProtectionService(
-                    encryptionService, hashService);
+                    encryptionService, hashService, approvedTarget);
 
             await protectionService.EnableProtectionAsync(
                 connectionString, cancellationToken);
@@ -63,7 +65,7 @@ public static class PiiMigrationCommands
         bool dryRun = command == "--migrate-pii-dry-run";
 
         var migrationService = new PiiMigrationService(
-            encryptionService, hashService);
+            encryptionService, hashService, approvedTarget);
 
         var result = await migrationService.MigrateAsync(
             connectionString, dryRun, cancellationToken);

@@ -34,13 +34,16 @@ public sealed class PiiDatabaseProtectionService
         ["account"] = ["name", "email"]
     };
 
+    private readonly PiiMigrationTarget? _approvedTarget;
     private readonly IPiiEncryptionService _encryptionService;
     private readonly EmailLookupHashService _emailLookupHashService;
 
     public PiiDatabaseProtectionService(
         IPiiEncryptionService encryptionService,
-        EmailLookupHashService emailLookupHashService)
+        EmailLookupHashService emailLookupHashService,
+        PiiMigrationTarget? approvedTarget = null)
     {
+        _approvedTarget = approvedTarget;
         _encryptionService = encryptionService;
         _emailLookupHashService = emailLookupHashService;
     }
@@ -52,19 +55,18 @@ public sealed class PiiDatabaseProtectionService
         var settings = new NpgsqlConnectionStringBuilder(
             connectionString);
 
-        // Only allow the dedicated test databases during development.
-        if (settings.Host != "127.0.0.1" ||
-            settings.Port != 55433 ||
-            (settings.Database != "cargohub_import_test_gdpr" &&
-             settings.Database != "cargohub_gdpr_account_migration_test") ||
-            settings.Username != "gdpr_test")
+        // Keep the existing test allowlist; other targets need explicit approval.
+        if (!PiiMigrationTarget.IsAllowed(settings, _approvedTarget))
         {
             throw new InvalidOperationException(
                 "Database protection is restricted to GDPR test databases.");
         }
 
+        settings.IncludeErrorDetail = false;
+        settings.LogParameters = false;
+
         await using var connection =
-            new NpgsqlConnection(connectionString);
+            new NpgsqlConnection(settings.ConnectionString);
 
         await connection.OpenAsync(cancellationToken);
 
