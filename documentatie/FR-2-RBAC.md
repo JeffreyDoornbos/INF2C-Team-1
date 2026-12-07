@@ -1,5 +1,7 @@
 # FR-2 - Accounts, API-sleutels en rollen
 
+> Sinds FR-3 (7 december 2026) is de beheerscope aangescherpt: root beheert admins, admins beheren users. De onderstaande FR-2-rechtenmatrix beschrijft de oorspronkelijke basis. Gebruik voor actueel accountbeheer [FR-3-Accountbeheer.md](FR-3-Accountbeheer.md).
+
 Jeffrey Doornbos - implementatie van issues #46 tot en met #52.
 
 ## Werking

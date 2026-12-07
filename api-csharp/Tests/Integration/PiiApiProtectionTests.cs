@@ -51,7 +51,7 @@ public sealed class PiiApiProtectionTests(PostgresFixture fixture)
             {
                 name,
                 email,
-                role = "user"
+                role = "admin"
             });
 
         Assert.Equal(
@@ -64,7 +64,7 @@ public sealed class PiiApiProtectionTests(PostgresFixture fixture)
             {
                 name,
                 email,
-                role = "user"
+                role = "admin"
             });
 
         Assert.Equal(

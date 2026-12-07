@@ -67,6 +67,7 @@ builder.Services.AddScoped<ShipmentItemStore>();
 builder.Services.AddScoped<ShipmentService>();
 builder.Services.AddScoped<TransferItemStore>();
 builder.Services.AddScoped<TransferService>();
+builder.Services.AddScoped<AccountManagementService>();
 builder.Services.AddAuthentication(ApiKeyAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthenticationHandler.SchemeName, _ => { });
 builder.Services.AddAuthorization(options => options.AddPolicy(AccessRules.Policy,
@@ -97,7 +98,7 @@ builder.Services.AddSwaggerGen(options =>
         Version = apiVersion,
         Description = "Interactieve documentatie van de huidige C#-API. Kies een endpoint, klik op Try it out en daarna Execute. " +
             "De voorbeelden zijn fictief. Schrijfacties wijzigen de aangesloten database. " +
-            "Gebruik Authorize en vul je API_KEY in. Root beheert accounts en sleutels; admin kan bedrijfsgegevens wijzigen; user kan lezen. " +
+            "Gebruik Authorize en vul je API_KEY in. Root beheert admins; admins beheren users en bedrijfsgegevens; users kunnen bedrijfsgegevens lezen. " +
             "De endpoint_access van de sleutel beperkt deze rechten verder. Ontbrekende/ongeldige sleutel: 401; onvoldoende rechten: 403. " +
             "Voor een korte demonstratie: maak een artikelgroep met ID 900001, haal deze op, wijzig de naam en verwijder de groep weer. " +
             "Gebruik daarvoor een aparte demodatabase."

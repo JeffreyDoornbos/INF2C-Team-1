@@ -16,10 +16,24 @@ public static class AccessRules
     public static bool RoleAllows(string role, string resource, string method)
     {
         if (!Methods.Contains(method)) return false;
-        if (ManagementResources.Contains(resource)) return role == Root;
+        if (ManagementResources.Contains(resource)) return role is Root or Admin;
         if (!BusinessResources.Contains(resource)) return false;
         return role is Root or Admin || role == User && method is "GET" or "HEAD";
     }
+
+    /// <summary>PO-afspraak FR-3: de beheerscope wordt bepaald door het accounttype.</summary>
+    public static string? ManagedAccountRole(string role) => role switch
+    {
+        Root => Admin,
+        Admin => User,
+        _ => null
+    };
+
+    public static bool CanManageAccount(string actorRole, string targetRole) =>
+        ManagedAccountRole(actorRole) is { } managed && managed == targetRole;
+
+    public static bool CanManageKeys(string actorRole, int actorId, string targetRole, int targetId) =>
+        CanManageAccount(actorRole, targetRole) || actorRole == Root && targetRole == Root && actorId == targetId;
 
     public static bool KeyAllows(JsonElement access, string resource, string method)
     {
