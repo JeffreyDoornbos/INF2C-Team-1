@@ -1,3 +1,4 @@
+using CargoHub.Api.Auditing;
 using CargoHub.Api.AccessLogging;
 using System.Text.Json;
 using CargoHub.Api.Data;
@@ -129,6 +130,12 @@ builder.Services.AddOptions<AccessLogOptions>()
     .ValidateOnStart();
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddSingleton<DailyAccessLogWriter>();
+builder.Services.AddOptions<AuditOptions>()
+    .Bind(builder.Configuration.GetSection("Audit"))
+    .Validate(o => o.AdditionalDirectories is { Length: <= 8 }
+        && o.AdditionalDirectories.All(p => !string.IsNullOrWhiteSpace(p)), "Configure at most eight non-empty audit peer directories.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<AuditLogReader>();
 
 var app = builder.Build();
 // NFR-5: Validate database protection before starting the API.
