@@ -10,6 +10,7 @@ using CargoHub.Api.Data;
 using CargoHub.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using CargoHub.Api.Security;
 
 // Match the existing schema verifier: only use a dedicated local test instance.
 var adminConnection = Environment.GetEnvironmentVariable("CARGOHUB_TEST_ADMIN_CONNECTION")
@@ -35,6 +36,12 @@ try
     {
         Ensure(!db.Database.HasPendingModelChanges(), "DbSets must not change the EF Core schema.");
         await db.Database.MigrateAsync();
+        db.Accounts.Add(new Account
+        {
+            Name = "Classification checks", Email = "classification-checks@example.invalid", Role = AccessRules.Root,
+            ApiKeys = [new ApiKey { App = "Classification checks", KeyHash = ApiKeySecrets.Hash(ApiProcess.TestKey),
+                EndpointAccess = JsonDocument.Parse("""{"*":{"*":true}}""") }]
+        });
         db.Warehouses.AddRange(ReadFixture<Warehouse>("warehouse"));
         db.Locations.AddRange(ReadFixture<Location>("location"));
         db.Set<Supplier>().AddRange(ReadFixture<Supplier>("supplier"));
@@ -270,6 +277,7 @@ sealed record HttpResult(HttpStatusCode Status, string Body, string? ContentType
 // No duplicate test host, in-memory database, controller mocks or test-only routes.
 sealed class ApiProcess(string connection, string contentRoot) : IAsyncDisposable
 {
+    public const string TestKey = "test-only-classification-check-key-not-valid-in-production";
     private Process? _process;
     private HttpClient? _client;
 
@@ -307,6 +315,7 @@ sealed class ApiProcess(string connection, string contentRoot) : IAsyncDisposabl
         _process.BeginErrorReadLine();
         var address = await ready.Task.WaitAsync(TimeSpan.FromSeconds(30));
         _client = new HttpClient { BaseAddress = address, Timeout = TimeSpan.FromSeconds(15) };
+        _client.DefaultRequestHeaders.Add("API_KEY", TestKey);
     }
 
     public async Task<HttpResult> SendAsync(HttpMethod method, string path, string? json = null)

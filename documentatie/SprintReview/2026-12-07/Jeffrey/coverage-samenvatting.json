@@ -1,0 +1,164 @@
+[
+  {
+    "api_line_coverage_pct": 85.0,
+    "classes": [
+      {
+        "class": "CargoHub.Api.Services.AccountManagementService",
+        "line_coverage_pct": 100.0
+      },
+      {
+        "class": "CargoHub.Api.Services.AccountManagementService/<DeactivateAsync>d__3",
+        "line_coverage_pct": 100.0
+      },
+      {
+        "class": "CargoHub.Api.Security.AccessRules",
+        "line_coverage_pct": 96.3
+      },
+      {
+        "class": "CargoHub.Api.Security.ApiKeyAuthenticationHandler",
+        "line_coverage_pct": 100.0
+      },
+      {
+        "class": "CargoHub.Api.Security.ApiKeyAuthenticationHandler/<HandleAuthenticateAsync>d__3",
+        "line_coverage_pct": 100.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.AccountsController",
+        "line_coverage_pct": 100.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.AccountsController/<Create>d__7",
+        "line_coverage_pct": 100.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.AccountsController/<Delete>d__9",
+        "line_coverage_pct": 100.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.AccountsController/<Get>d__6",
+        "line_coverage_pct": 100.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.AccountsController/<List>d__5",
+        "line_coverage_pct": 100.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.AccountsController/<Save>d__10",
+        "line_coverage_pct": 100.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.AccountsController/<Update>d__8",
+        "line_coverage_pct": 100.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.ApiKeysController",
+        "line_coverage_pct": 100.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.ApiKeysController/<>c",
+        "line_coverage_pct": 100.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.ApiKeysController/<>c__DisplayClass7_0",
+        "line_coverage_pct": 100.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.ApiKeysController/<Create>d__5",
+        "line_coverage_pct": 100.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.ApiKeysController/<Issue>d__7",
+        "line_coverage_pct": 100.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.ApiKeysController/<List>d__4",
+        "line_coverage_pct": 100.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.ApiKeysController/<Revoke>d__8",
+        "line_coverage_pct": 100.0
+      }
+    ]
+  },
+  {
+    "api_line_coverage_pct": 7.9,
+    "classes": [
+      {
+        "class": "CargoHub.Api.Services.AccountManagementService",
+        "line_coverage_pct": 0.0
+      },
+      {
+        "class": "CargoHub.Api.Services.AccountManagementService/<DeactivateAsync>d__3",
+        "line_coverage_pct": 0.0
+      },
+      {
+        "class": "CargoHub.Api.Security.AccessRules",
+        "line_coverage_pct": 59.2
+      },
+      {
+        "class": "CargoHub.Api.Security.ApiKeyAuthenticationHandler",
+        "line_coverage_pct": 0.0
+      },
+      {
+        "class": "CargoHub.Api.Security.ApiKeyAuthenticationHandler/<HandleAuthenticateAsync>d__3",
+        "line_coverage_pct": 0.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.AccountsController",
+        "line_coverage_pct": 0.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.AccountsController/<Create>d__7",
+        "line_coverage_pct": 0.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.AccountsController/<Delete>d__9",
+        "line_coverage_pct": 0.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.AccountsController/<Get>d__6",
+        "line_coverage_pct": 0.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.AccountsController/<List>d__5",
+        "line_coverage_pct": 0.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.AccountsController/<Save>d__10",
+        "line_coverage_pct": 0.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.AccountsController/<Update>d__8",
+        "line_coverage_pct": 0.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.ApiKeysController",
+        "line_coverage_pct": 0.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.ApiKeysController/<>c",
+        "line_coverage_pct": 0.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.ApiKeysController/<>c__DisplayClass7_0",
+        "line_coverage_pct": 0.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.ApiKeysController/<Create>d__5",
+        "line_coverage_pct": 0.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.ApiKeysController/<Issue>d__7",
+        "line_coverage_pct": 0.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.ApiKeysController/<List>d__4",
+        "line_coverage_pct": 0.0
+      },
+      {
+        "class": "CargoHub.Api.Controllers.ApiKeysController/<Revoke>d__8",
+        "line_coverage_pct": 0.0
+      }
+    ]
+  }
+]

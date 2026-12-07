@@ -22,6 +22,118 @@ namespace CargoHub.Api.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("CargoHub.Api.Domain.Account", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("email");
+
+                    b.Property<string>("EmailLookupHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("email_lookup_hash");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("role");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasFilter("email_lookup_hash IS NULL");
+
+                    b.HasIndex("EmailLookupHash")
+                        .IsUnique();
+
+                    b.ToTable("account", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_account_email", "(email_lookup_hash IS NULL AND email = lower(trim(email)) AND length(email) BETWEEN 1 AND 254) OR (email_lookup_hash IS NOT NULL AND email LIKE 'v1:%' AND email_lookup_hash ~ '^[0-9a-f]{64}$')");
+
+                            t.HasCheckConstraint("ck_account_name", "(email_lookup_hash IS NULL AND length(trim(name)) BETWEEN 1 AND 120) OR (email_lookup_hash IS NOT NULL AND name LIKE 'v1:%')");
+
+                            t.HasCheckConstraint("ck_account_role", "role IN ('root', 'admin', 'user')");
+                        });
+                });
+
+            modelBuilder.Entity("CargoHub.Api.Domain.ApiKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("integer")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("App")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("app");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("EndpointAccess")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("endpoint_access");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key_hash");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique();
+
+                    b.ToTable("api_key", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_api_key_access", "jsonb_typeof(endpoint_access) = 'object'");
+                        });
+                });
+
             modelBuilder.Entity("CargoHub.Api.Domain.Client", b =>
                 {
                     b.Property<int>("Id")
@@ -858,6 +970,17 @@ namespace CargoHub.Api.Migrations
                     b.ToTable("warehouse", (string)null);
                 });
 
+            modelBuilder.Entity("CargoHub.Api.Domain.ApiKey", b =>
+                {
+                    b.HasOne("CargoHub.Api.Domain.Account", "Account")
+                        .WithMany("ApiKeys")
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Account");
+                });
+
             modelBuilder.Entity("CargoHub.Api.Domain.Inventory", b =>
                 {
                     b.HasOne("CargoHub.Api.Domain.Item", null)
@@ -1002,6 +1125,11 @@ namespace CargoHub.Api.Migrations
                         .HasForeignKey("TransferId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("CargoHub.Api.Domain.Account", b =>
+                {
+                    b.Navigation("ApiKeys");
                 });
 #pragma warning restore 612, 618
         }
