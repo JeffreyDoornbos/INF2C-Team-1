@@ -109,7 +109,11 @@ public sealed class AccountManagementTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Created, create.StatusCode);
         using var created = JsonDocument.Parse(await create.Content.ReadAsStringAsync());
         var id = created.RootElement.GetProperty("id").GetInt32();
-        var timestamp = created.RootElement.GetProperty("created_at").GetDateTimeOffset();
+        // Compare persisted values: PostgreSQL stores microseconds, while .NET also has 100 ns ticks.
+        using var persisted = await manager.GetAsync($"/api/v1/accounts/{id}");
+        Assert.Equal(HttpStatusCode.OK, persisted.StatusCode);
+        using var persistedJson = JsonDocument.Parse(await persisted.Content.ReadAsStringAsync());
+        var timestamp = persistedJson.RootElement.GetProperty("created_at").GetDateTimeOffset();
         var secrets = new List<string>();
         for (var i = 0; i < 2; i++)
         {
