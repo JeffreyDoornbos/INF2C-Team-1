@@ -1,4 +1,3 @@
-
 using CargoHub.Api.Controllers;
 using CargoHub.Api.Data;
 using CargoHub.Api.Domain;
