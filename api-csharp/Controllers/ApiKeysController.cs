@@ -33,13 +33,27 @@ public sealed class ApiKeysController(CargoHubDbContext db, AccountManagementSer
         return Ok(keys.Select(x => new { x.Id, x.AccountId, x.App, x.EndpointAccess, x.IsActive, x.CreatedAt }));
     }
 
-    /// <summary>Genereert een sleutel die uitsluitend in deze response zichtbaar is. Bewaar hem veilig.</summary>
+    /// <summary>Geeft een sleutel eenmalig uit. Een user met een actieve sleutel krijgt 409; gebruik dan replace.</summary>
     [HttpPost("{accountId:int}")]
     [ProducesResponseType<CreatedApiKeyResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Create(int accountId, CreateApiKeyRequest request, CancellationToken ct)
+    {
+        return await Issue(accountId, request, replace: false, ct);
+    }
+
+    /// <summary>Vervangt alle actieve sleutels atomair door één nieuwe; de oude sleutels werken direct niet meer.</summary>
+    [HttpPut("{accountId:int}/replace")]
+    [ProducesResponseType<CreatedApiKeyResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<IActionResult> Replace(int accountId, CreateApiKeyRequest request, CancellationToken ct) =>
+        Issue(accountId, request, replace: true, ct);
+
+    private async Task<IActionResult> Issue(int accountId, CreateApiKeyRequest request, bool replace, CancellationToken ct)
     {
         if (!AccessRules.ValidScope(request.EndpointAccess))
             return Problem(statusCode: 400, title: "endpoint_access must contain known resources and HTTP methods, or '*'.");
@@ -48,6 +62,18 @@ public sealed class ApiKeysController(CargoHubDbContext db, AccountManagementSer
         if (account is null) return NotFound();
         if (!MayManage(account)) return Forbid();
         if (!account.IsActive) return Problem(statusCode: 409, title: "The account is inactive.");
+        var activeKeys = await db.ApiKeys.Where(x => x.AccountId == accountId && x.IsActive).ToListAsync(ct);
+        if (replace)
+        {
+            // Own root rotation uses POST followed by revoke with the new key; replacement would revoke the caller.
+            if (activeKeys.Any(x => User.FindFirst("api_key_id")?.Value == x.Id.ToString()))
+                return Problem(statusCode: 409, title: "Create an additional key with POST, then use it to revoke the old key.");
+            foreach (var active in activeKeys) active.IsActive = false;
+            // Persist revocations before insertion; both writes stay inside the same transaction.
+            await db.SaveChangesAsync(ct);
+        }
+        else if (account.Role == AccessRules.User && activeKeys.Count > 0)
+            return Problem(statusCode: 409, title: "The user already has an active key. Use PUT api_keys/{accountId}/replace.");
         var secret = ApiKeySecrets.Generate();
         var key = new ApiKey
         {
@@ -69,14 +95,17 @@ public sealed class ApiKeysController(CargoHubDbContext db, AccountManagementSer
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Revoke(int id, CancellationToken ct)
     {
-        var key = await db.ApiKeys.Include(x => x.Account).SingleOrDefaultAsync(x => x.Id == id, ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var key = await db.ApiKeys.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (key is null) return NotFound();
-        if (!MayManage(key.Account)) return Forbid();
+        var account = await accounts.LockAsync(key.AccountId, ct);
+        if (account is null || !MayManage(account)) return Forbid();
         // De sleutel waarmee dit request is geautoriseerd blijft beschikbaar om lock-out te voorkomen.
         if (User.FindFirst("api_key_id")?.Value == key.Id.ToString())
             return Problem(statusCode: 409, title: "Use a different root key to revoke your current key.");
         key.IsActive = false;
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return NoContent();
     }
 }

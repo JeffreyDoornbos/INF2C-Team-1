@@ -44,7 +44,7 @@ Het wijzigen/deactiveren van een account en het uitgeven van een sleutel gebruik
 
 Om de beheerscope niet via `/api_keys` te kunnen omzeilen, volgen sleuteluitgifte, metadata en intrekking dezelfde accounttypegrenzen. Root kan daarnaast eigen root-sleutels roteren. De gebruikte sleutel kan zichzelf niet intrekken; daarvoor blijft de bestaande 409-controle gelden.
 
-De FR-4-kaarten blijven afzonderlijk open: deze wijziging introduceert geen limiet van één actieve sleutel per account, geen vervaldatum en geen volledige vervangingsworkflow. De bestaande FR-2-functionaliteit met meerdere sleutels blijft behouden.
+Bij de oorspronkelijke FR-3-oplevering bleef FR-4 open. De aansluitende [FR-4-uitbreiding](FR-4-API-sleutelbeheer.md) beperkt users tot één actieve sleutel en voegt atomair vervangen toe. Admins en roots mogen meerdere sleutels behouden. De onderstaande testaantallen beschrijven de FR-3-oplevering.
 
 Er zijn geen nieuwe databasemigraties nodig. De bestaande actieve vlaggen en sleutelrelatie worden gebruikt. De nieuwe accountacties zijn ook met ingeschakelde PII-versleuteling getest: naam en e-mail blijven versleuteld opgeslagen, authenticatie werkt en unieke e-mailcontrole blijft bestaan.
 

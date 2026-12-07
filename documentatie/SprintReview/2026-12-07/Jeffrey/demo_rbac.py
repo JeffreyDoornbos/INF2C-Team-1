@@ -69,7 +69,7 @@ def main():
             previous = credentials.get(role,{})
             usable = previous.get('key') and previous.get('account_id')==account['id'] and request('GET','/warehouses',previous['key'])[0]==200
             if not usable:
-                key = require('POST',f'/api_keys/{account["id"]}',201,manager,{'app':f'Sprintdemo {role}','endpoint_access':{'*':{'*':True}}})
+                key = require('PUT' if role=='user' else 'POST',f'/api_keys/{account["id"]}' + ('/replace' if role=='user' else ''),201,manager,{'app':f'Sprintdemo {role}','endpoint_access':{'*':{'*':True}}})
                 credentials[role]={'key':key['api_key'],'key_id':key['id'],'account_id':account['id'],'email':email,'name':account['name']}
             save_secret(role,credentials[role]['key'])
         limited = credentials.get('limited',{})
@@ -119,6 +119,15 @@ def main():
         check('Beperkte root-sleutel mag warehouses lezen','GET','/warehouses',200,limited)
         check('Beperkte root-sleutel mag geen accounts bekijken','GET','/accounts',403,limited)
         account = credentials['user']
+        check('Een tweede actieve usersleutel wordt geweigerd','POST',f'/api_keys/{account["account_id"]}',409,admin,{'app':'Tweede sleutel','endpoint_access':{'*':{'*':True}}})
+        replacement = check('Admin vervangt de usersleutel atomair','PUT',f'/api_keys/{account["account_id"]}/replace',201,admin,{'app':'Vervangen demosleutel','endpoint_access':{'*':{'*':True}}})
+        check('Vervangen usersleutel werkt niet meer','GET','/warehouses',401,user)
+        user = replacement['api_key']
+        account['key'],account['key_id'] = user,replacement['id']
+        save_secret('user',user)
+        credential_path.write_text(json.dumps(credentials,indent=2)+'\n')
+        credential_path.chmod(0o600)
+        check('Nieuwe usersleutel werkt direct','GET','/warehouses',200,user)
         try:
             check('Admin verwijdert user via soft delete','DELETE',f'/accounts/{account["account_id"]}',204,admin)
             history = check('Account-ID en historie blijven bestaan','GET',f'/accounts/{account["account_id"]}',200,admin)
@@ -136,7 +145,7 @@ def main():
         check('Nieuwe usersleutel staat klaar voor de presentatie','GET','/warehouses',200,account['key'])
     finally:
         args.results.parent.mkdir(parents=True,exist_ok=True)
-        args.results.write_text(json.dumps({'datum':'2026-12-07','basis_url':base,'bron':'feature/fr-3-account-management','controles':results},indent=2,ensure_ascii=False)+'\n')
+        args.results.write_text(json.dumps({'datum':'2026-12-07','basis_url':base,'bron':'feature/fr-4-api-key-management','controles':results},indent=2,ensure_ascii=False)+'\n')
     print(f'Geslaagd: {len(results)} controles. Demoaccounts blijven klaarstaan; het tijdelijke artikel is verwijderd.')
 
 

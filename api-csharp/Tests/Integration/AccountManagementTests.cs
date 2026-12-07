@@ -117,12 +117,18 @@ public sealed class AccountManagementTests(PostgresFixture fixture)
         var secrets = new List<string>();
         for (var i = 0; i < 2; i++)
         {
-            using var key = await manager.PostAsJsonAsync($"/api/v1/api_keys/{id}", new { app = "Lifecycle", endpoint_access = new Dictionary<string, object> { ["*"] = new Dictionary<string, bool> { ["GET"] = true } } });
+            using var request = new HttpRequestMessage(i == 0 ? HttpMethod.Post : HttpMethod.Put,
+                $"/api/v1/api_keys/{id}" + (i == 0 ? "" : "/replace"))
+            {
+                Content = JsonContent.Create(new { app = "Lifecycle", endpoint_access = new Dictionary<string, object>
+                    { ["*"] = new Dictionary<string, bool> { ["GET"] = true } } })
+            };
+            using var key = await manager.SendAsync(request);
             Assert.Equal(HttpStatusCode.Created, key.StatusCode);
             using var body = JsonDocument.Parse(await key.Content.ReadAsStringAsync());
             secrets.Add(body.RootElement.GetProperty("api_key").GetString()!);
         }
-        foreach (var secret in secrets)
+        foreach (var secret in secrets.TakeLast(1))
         {
             using var client = Client(secret);
             using var before = await client.GetAsync("/api/v1/items");

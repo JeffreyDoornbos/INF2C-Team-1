@@ -43,6 +43,9 @@ var swaggerPrefix =
     (builder.Configuration["Swagger:RoutePrefix"] ?? "swagger")
     .Trim('/');
 
+// Request diagnostics include raw query strings. Never log keys submitted in an incorrect query parameter.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+
 // Register controllers and enforce snake_case JSON formatting.
 builder.Services.AddControllers(options => options.Conventions.Add(new ApiVersionRouteConvention(apiVersion)))
     .AddJsonOptions(options =>
