@@ -135,3 +135,13 @@ De API schrijft automatisch één JSON-regel per afgesloten API-aanvraag naar `L
 Stel desgewenst `AccessLog__Directory` in op een eigen map. In Docker gebruikt iedere blue/green-slot een eigen blijvend volume. Schrijffouten veranderen de API-response niet en geven een Critical-melding met EventId 7401. Zie [werking, beheer, herstel en testbewijs](../documentatie/NFR-3.2-dagelijkse-access-logs.md).
 
 Testen: `dotnet test tests/CargoHub.AccessLog.Tests/CargoHub.AccessLog.Tests.csproj` vanuit de repository-root. Start lokaal de API, roep `/api/v1/health` aan (of v2 bij `Api__Version=v2`) en controleer daarna het dagbestand. De callback schrijft na serverafhandeling; de regel kan kort na ontvangst van de response verschijnen.
+
+
+## Auditgegevens NFR 3.4
+
+`GET /api/v1/access/audits` (v2 bij Api:Version=v2) accepteert verplichte ISO-tijdstippen `from` en `to`, plus `page` (standaard 1) en `size` (standaard 50, maximaal 200). Alleen root met een actieve API_KEY en de sleutel-scope `access/GET` mag dit endpoint gebruiken. De periode is inclusief en maximaal 31 dagen. Zie [gebruik, foutcodes en testbewijs](../documentatie/NFR-3.4-audit-endpoint.md). Docker leest de andere slotgeschiedenis via een afzonderlijke read-only peermontage; de containerproef daarvoor is geslaagd bij [NFR 3.5](../documentatie/NFR-3.5-audit-autorisatie-tests.md).
+
+
+## Audit-autorisatietests NFR 3.5
+
+Voer vanuit de repository-root `bash tests/CargoHub.AccessLog.Tests/run-audit-system-tests.sh` uit met Docker gestart. Dit start een eigen tijdelijke PostgreSQL-server, draait de volledige suite en ruimt de testcontainer op. De systeemtest gebruikt de echte API-opstartcode met fictieve accounts en controleert twintig HTTP-scenario's en de bijbehorende access-records. Zonder expliciete testdatabase wordt die ene systeemtest overgeslagen bij een gewone dotnet test. Zie [testmatrix, resultaat en bewijs](../documentatie/NFR-3.5-audit-autorisatie-tests.md).

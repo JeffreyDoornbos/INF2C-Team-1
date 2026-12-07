@@ -12,7 +12,7 @@ public sealed class RbacOperationFilter : IOperationFilter
     {
         var resource = context.ApiDescription.RelativePath?.Split('/').ElementAtOrDefault(2) ?? "";
         var management = AccessRules.ManagementResources.Contains(resource);
-        operation.Description += "\n\n**Toegang:** " + (management ? (resource == "accounts"
+        operation.Description += "\n\n**Toegang:** " + (resource == "access" ? "uitsluitend root (GET audits)" : management ? (resource == "accounts"
             ? "root beheert uitsluitend admins; admins beheren uitsluitend users. Rollen wijzigen is verboden. DELETE deactiveert account en alle sleutels; herhalen geeft 204"
             : "root beheert sleutels van admins en eigen sleutels; admins beheren sleutels van users. Een user heeft hoogstens één actieve sleutel. POST geeft 409 als die al bestaat; PUT /{accountId}/replace vervangt atomair alle actieve sleutels. De nieuwe sleutel wordt slechts eenmaal getoond; GET toont alleen metadata") :
             context.ApiDescription.HttpMethod is "GET" or "HEAD" ? "root, admin en user" : "root en admin") +
