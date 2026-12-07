@@ -95,15 +95,15 @@ public sealed class RbacTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Forbidden, write.StatusCode);
     }
 
-    /// <summary>Root kan accounts en meerdere sleutels maken, afzonderlijk intrekken en direct uitschakelen.</summary>
+    /// <summary>Root kan admins met meerdere sleutels beheren; metadata en intrekking lekken geen secrets.</summary>
     [Fact]
     public async Task AccountAndKeys_CompleteLifecycleWithoutLeakingSecrets()
     {
         using var manager = fixture.Factory.CreateClient();
         manager.DefaultRequestHeaders.Remove("API_KEY");
-        manager.DefaultRequestHeaders.Add("API_KEY", await Seed("admin"));
+        manager.DefaultRequestHeaders.Add("API_KEY", PostgresFixture.RootApiKey);
         var email = $"rbac-{Guid.NewGuid():N}@example.invalid";
-        using var created = await manager.PostAsJsonAsync("/api/v1/accounts", new { name = "RBAC user", email, role = "user" });
+        using var created = await manager.PostAsJsonAsync("/api/v1/accounts", new { name = "RBAC admin", email, role = "admin" });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         using var account = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
         var id = account.RootElement.GetProperty("id").GetInt32();
@@ -144,7 +144,7 @@ public sealed class RbacTests(PostgresFixture fixture)
         client.DefaultRequestHeaders.Add("API_KEY", keys[1].Secret);
         using var allowed = await client.GetAsync("/api/v1/items");
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
-        using var disabled = await manager.PutAsJsonAsync($"/api/v1/accounts/{id}", new { name = "RBAC user", email, role = "user", is_active = false });
+        using var disabled = await manager.PutAsJsonAsync($"/api/v1/accounts/{id}", new { name = "RBAC admin", email, role = "admin", is_active = false });
         Assert.Equal(HttpStatusCode.OK, disabled.StatusCode);
         using var inactive = await client.GetAsync("/api/v1/items");
         Assert.Equal(HttpStatusCode.Unauthorized, inactive.StatusCode);
