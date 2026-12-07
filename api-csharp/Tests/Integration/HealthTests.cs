@@ -15,8 +15,10 @@ public sealed class HealthTests
     {
         await using var factory = new ApiFactory(
             "Host=127.0.0.1;Port=1;Database=unavailable;Username=test;Password=test;Timeout=1",
-            apiVersion: version);
+            apiVersion: version, authenticated: false);
         using var client = factory.CreateClient();
+        // Ook een ongeldige meegegeven sleutel mag de publieke livenesscheck niet naar de database sturen.
+        client.DefaultRequestHeaders.Add("API_KEY", "invalid-monitoring-key");
 
         using var response = await client.GetAsync($"/api/{version}/health");
 

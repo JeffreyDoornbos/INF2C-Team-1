@@ -72,7 +72,7 @@ try
         INSERT INTO "order" (id,client_id,order_date,request_date,reference,customer_po_number,order_status,warehouse_id,ship_to_client_id,bill_to_client_id)
           VALUES (1,1,'2026-10-15','2026-10-16','O','','Pending',1,1,1);
         INSERT INTO shipment (id,reference,order_id,shipment_date,shipment_type,shipment_status,carrier_name,shipping_method,payment_type)
-          VALUES (1,'S',1,'2026-10-16','Standard','Scheduled','','',''),(2,'S2',1,'2026-10-16','Standard','Transit','','',''),(3,'S3',NULL,'2026-10-16','Standard','Delivered','','','');
+          VALUES (1,'S',1,'2026-10-16T00:00:00Z','Standard','Scheduled','','',''),(2,'S2',1,'2026-10-16T00:00:00Z','Standard','Transit','','',''),(3,'S3',NULL,'2026-10-16T00:00:00Z','Standard','Delivered','','','');
         INSERT INTO order_item (id,order_id,item_id,amount,unit_price) VALUES (1,1,1,10,2.50);
         INSERT INTO shipment_item (id,shipment_id,item_id,amount) VALUES (1,1,1,10);
         """);

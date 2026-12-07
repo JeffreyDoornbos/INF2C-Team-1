@@ -9,6 +9,12 @@ x-api: &api
     AccessLog__Directory: /app/logs/access
     Swagger__Enabled: 'true'
     Swagger__RoutePrefix: api/v2/swagger
+    # NFR-5: server-only encryption configuration; never commit key values.
+    Encryption__Enabled: '${CARGOHUB_PII_ENABLED:-false}'
+    Encryption__Required: '${CARGOHUB_PII_ENABLED:-false}'
+    Encryption__ActiveKeyId: key01
+    Encryption__Keys__key01: '${CARGOHUB_PII_AES_KEY:-}'
+    Encryption__EmailLookupKey: '${CARGOHUB_PII_EMAIL_KEY:-}'
     ConnectionStrings__CargoHub: Host=db;Port=5432;Database=cargohub_v2;Username=cargohub;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the server .env}
   depends_on:
     db:

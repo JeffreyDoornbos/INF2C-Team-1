@@ -13,9 +13,15 @@ namespace CargoHub.Api.IntegrationTests.Infrastructure;
 /// De publieke DbContext verwijst naar dezelfde assembly als het API-startpunt.
 /// </summary>
 public sealed class ApiFactory(string connectionString, bool swaggerEnabled = true,
-    string apiVersion = "v1", string swaggerPrefix = "swagger")
+    string apiVersion = "v1", string swaggerPrefix = "swagger", bool authenticated = true)
     : WebApplicationFactory<CargoHubDbContext>
 {
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        if (authenticated) client.DefaultRequestHeaders.Add("API_KEY", PostgresFixture.RootApiKey);
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Production");

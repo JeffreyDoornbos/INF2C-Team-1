@@ -2,6 +2,8 @@ using CargoHub.Api.Data;
 using CargoHub.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using CargoHub.Api.Security;
+using System.Text.Json;
 
 namespace CargoHub.Api.IntegrationTests.Infrastructure;
 
@@ -11,6 +13,8 @@ namespace CargoHub.Api.IntegrationTests.Infrastructure;
 /// </summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
+    // Alleen bruikbaar in de tijdelijke testdatabase; geen productiecredential.
+    public const string RootApiKey = "test-only-root-key-not-valid-outside-the-ci-database";
     private readonly string databaseName = "cargohub_ci_" + Guid.NewGuid().ToString("N");
     private string adminConnection = string.Empty;
     private bool databaseCreated;
@@ -39,6 +43,12 @@ public sealed class PostgresFixture : IAsyncLifetime
             databaseCreated = true;
             await using var db = CreateContext();
             await db.Database.MigrateAsync();
+            db.Accounts.Add(new Account
+            {
+                Name = "CI root", Email = "root-ci@example.invalid", Role = AccessRules.Root,
+                ApiKeys = [new ApiKey { App = "CI", KeyHash = ApiKeySecrets.Hash(RootApiKey),
+                    EndpointAccess = JsonDocument.Parse("""{"*":{"*":true}}""") }]
+            });
             db.Warehouses.Add(new Warehouse { Id = 1, Code = "CI-WH", Name = "CI warehouse" });
             db.Locations.AddRange(
                 new Location { Id = 1, WarehouseId = 1, Code = "SOURCE" },

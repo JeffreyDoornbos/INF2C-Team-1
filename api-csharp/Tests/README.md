@@ -77,3 +77,9 @@ starten. Er zijn geen productiegegevens of deploymentwachtwoorden nodig.
 De testmap is uitgesloten van de API-build en publicatie. Testresultaten,
 `bin` en `obj` worden niet opgenomen in Git. Responstijden en percentielen zijn
 geen harde CI-grens: gedeelde runners kunnen sterk wisselende prestaties hebben.
+
+## RBAC
+
+De fixture maakt in de tijdelijke database een root-account en een uitsluitend voor tests bedoelde API-sleutel. Bestaande CRUD-tests gebruiken echte authenticatie; de middleware wordt niet uitgezet of gemockt. RBAC-tests starten daarnaast clients zonder sleutel en met root-, admin- en user-accounts.
+
+Getest worden 401/403, alle hoofdresources, de rollenmatrix, sleutelrechten, blokkeren/intrekken, accountbeheer, unieke e-mails, relaties, Swagger onder V2 en veilige gelijktijdige root-bootstrap. De healthcheck wordt met een ongeldige sleutel en zonder bereikbare database gecontroleerd. Bootstrap-tests maken een extra eigen wegwerpdatabase en verwijderen die na afloop.

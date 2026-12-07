@@ -7,14 +7,47 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using CargoHub.Api.Routing;
 using System.Reflection;
+using CargoHub.Api.Security;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using CargoHub.Api.Configuration;
+using CargoHub.Api.Services.Security;
 
-var builder = WebApplication.CreateBuilder(args);
+// NFR-5: Handle PII migration commands without starting the API.
+var piiCommands = args.Where(PiiMigrationCommands.IsCommand).ToArray();
+
+if (piiCommands.Length > 1 ||
+    (piiCommands.Length == 1 && args.Contains("--bootstrap-root", StringComparer.Ordinal)))
+{
+    throw new InvalidOperationException(
+        "Run only one maintenance command at a time.");
+}
+
+var builder = WebApplication.CreateBuilder(
+    args.Where(argument => !PiiMigrationCommands.IsCommand(argument)).ToArray());
+
+// NFR-5: Return generic error responses.
+builder.Services.AddProblemDetails();
+if (piiCommands.Length == 1)
+{
+    await PiiMigrationCommands.ExecuteAsync(
+        piiCommands[0], builder.Configuration);
+
+    return;
+}
+
 var apiVersion = builder.Configuration["Api:Version"] ?? "v1";
-if (!System.Text.RegularExpressions.Regex.IsMatch(apiVersion, @"^v[1-9][0-9]*$"))
-    throw new InvalidOperationException("Api:Version must be v1, v2, ...");
-var swaggerPrefix = (builder.Configuration["Swagger:RoutePrefix"] ?? "swagger").Trim('/');
+if (!System.Text.RegularExpressions.Regex.IsMatch(apiVersion, @"^v[1-9][0-9]*$")){
+    throw new InvalidOperationException("Api:Version must be v1, v2, ...");}
 
-// Register controllers and enforce snake_case JSON formatting to match Python API responses
+var swaggerPrefix =
+    (builder.Configuration["Swagger:RoutePrefix"] ?? "swagger")
+    .Trim('/');
+
+// Request diagnostics include raw query strings. Never log keys submitted in an incorrect query parameter.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+
+// Register controllers and enforce snake_case JSON formatting.
 builder.Services.AddControllers(options => options.Conventions.Add(new ApiVersionRouteConvention(apiVersion)))
     .AddJsonOptions(options =>
     {
@@ -23,14 +56,43 @@ builder.Services.AddControllers(options => options.Conventions.Add(new ApiVersio
     });
 
 // Configure PostgreSQL connection string for Entity Framework Core
-builder.Services.AddDbContext<CargoHubDbContext>(options => options.UseNpgsql(
-    builder.Configuration.GetConnectionString("CargoHub")
-    ?? throw new InvalidOperationException("Configure ConnectionStrings__CargoHub.")));
+builder.Services.AddDbContext<CargoHubDbContext>(options => options
+    .UseNpgsql(new Npgsql.NpgsqlConnectionStringBuilder(
+        builder.Configuration.GetConnectionString("CargoHub")
+        ?? throw new InvalidOperationException("Configure ConnectionStrings__CargoHub."))
+    {
+        IncludeErrorDetail = false,
+        LogParameters = false
+    }.ConnectionString)
+    .EnableSensitiveDataLogging(false)
+    .EnableDetailedErrors(false));
 
 builder.Services.AddScoped<ShipmentItemStore>();
 builder.Services.AddScoped<ShipmentService>();
 builder.Services.AddScoped<TransferItemStore>();
 builder.Services.AddScoped<TransferService>();
+builder.Services.AddScoped<AccountManagementService>();
+builder.Services.AddAuthentication(ApiKeyAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthenticationHandler.SchemeName, _ => { });
+builder.Services.AddAuthorization(options => options.AddPolicy(AccessRules.Policy,
+        policy => policy.RequireAuthenticatedUser().AddRequirements(new CargoHubAccessRequirement())));
+builder.Services.AddSingleton<IAuthorizationHandler, CargoHubAccessHandler>();
+// NFR-5: Register encryption and email hashing together.
+if (builder.Configuration.GetValue<bool>("Encryption:Enabled"))
+{
+    var encryptionOptions = builder.Configuration
+        .GetSection(PiiEncryptionOptions.SectionName)
+        .Get<PiiEncryptionOptions>()
+        ?? throw new InvalidOperationException(
+            "Encryption configuration is missing.");
+
+    builder.Services.AddSingleton<IPiiEncryptionService>(
+        new PiiEncryptionService(encryptionOptions));
+
+    builder.Services.AddSingleton(
+        new EmailLookupHashService(
+            encryptionOptions.EmailLookupKey));
+}
 
 builder.Services.AddSwaggerGen(options =>
 {
@@ -40,13 +102,21 @@ builder.Services.AddSwaggerGen(options =>
         Version = apiVersion,
         Description = "Interactieve documentatie van de huidige C#-API. Kies een endpoint, klik op Try it out en daarna Execute. " +
             "De voorbeelden zijn fictief. Schrijfacties wijzigen de aangesloten database. " +
-            "Authenticatie is nog niet geïmplementeerd: er is momenteel geen API-sleutel nodig. " +
+            "Gebruik Authorize en vul je API_KEY in. Root beheert admins; admins beheren users en bedrijfsgegevens; users kunnen bedrijfsgegevens lezen. " +
+            "De endpoint_access van de sleutel beperkt deze rechten verder. Ontbrekende/ongeldige sleutel: 401; onvoldoende rechten: 403. " +
             "Voor een korte demonstratie: maak een artikelgroep met ID 900001, haal deze op, wijzig de naam en verwijder de groep weer. " +
             "Gebruik daarvoor een aparte demodatabase."
     });
     options.TagActionsBy(description => [DemoOperationFilter.TagFor(description.RelativePath!)]);
     options.OperationFilter<DemoOperationFilter>();
     options.DocumentFilter<DemoOperationFilter>();
+    options.AddSecurityDefinition(ApiKeyAuthenticationHandler.SchemeName, new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.ApiKey, In = ParameterLocation.Header,
+            Name = ApiKeyAuthenticationHandler.HeaderName,
+            Description = "API-sleutel van je account. Vul uitsluitend de sleutel in, zonder Bearer-prefix."
+        });
+    options.OperationFilter<RbacOperationFilter>();
 });
 
 builder.Services.AddOptions<AccessLogOptions>()
@@ -57,13 +127,28 @@ builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddSingleton<DailyAccessLogWriter>();
 
 var app = builder.Build();
+// NFR-5: Validate database protection before starting the API.
+await PiiStartupValidator.ValidateAsync(app.Configuration);
+
+
+if (args.Contains("--bootstrap-root", StringComparer.Ordinal))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var created = await RootBootstrap.InitializeAsync(scope.ServiceProvider.GetRequiredService<CargoHubDbContext>(), app.Configuration);
+    Console.WriteLine(created ? "Root account initialized. Keep the supplied API key in your secret store."
+            : "Accounts already exist. Bootstrap made no changes.");
+    return;
+}
+
 
 // Routing selects the safe template; access logging observes final server completion.
 // Future authentication/authorization must run after this middleware to include denied requests.
 app.UseRouting();
 app.UseMiddleware<AccessLogMiddleware>();
 
-// Enable locally by default; a deployed demo can opt in with Swagger__Enabled=true.
+
+// Enable locally by default.
+
 if (app.Configuration.GetValue<bool?>("Swagger:Enabled") ?? app.Environment.IsDevelopment())
 {
     app.UseSwagger(options => options.RouteTemplate = $"{swaggerPrefix}/{{documentName}}/swagger.json");
@@ -76,20 +161,47 @@ if (app.Configuration.GetValue<bool?>("Swagger:Enabled") ?? app.Environment.IsDe
     });
 }
 
-// Map route endpoints to their respective controllers
-app.MapControllers();
-// Public liveness check for external monitoring; database readiness is checked separately.
+// NFR-5: Prevent caching of sensitive API responses.
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api"))
+    {
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return Task.CompletedTask;
+        });
+    }
+
+    await next();
+});
+
+// NFR-5: Prevent internal exception details in API responses.
+app.UseExceptionHandler();
+
+// Authentication and authorization.
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers().RequireAuthorization(AccessRules.Policy);
+// Public liveness check.
 app.MapGet($"/api/{apiVersion}/health", () => Results.Ok(new { status = "ok", version = apiVersion }))
     .AllowAnonymous();
 app.MapGet($"/api/{apiVersion}", () => Results.Ok(new
-{
-    version = apiVersion,
-    build = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
-    swagger = $"/{swaggerPrefix}/index.html"
-}));
-app.MapGet("/health/ready", async (CargoHubDbContext db, CancellationToken ct) =>
-    await db.Database.CanConnectAsync(ct)
-        ? Results.Ok(new { status = "ready", version = apiVersion })
-        : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
+    {
+        version = apiVersion,
+        build = Assembly.GetExecutingAssembly().GetCustomAttribute<
+                AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion,
+        swagger = $"/{swaggerPrefix}/index.html"
+    }))
+    .AllowAnonymous();
+// Database readiness check.
+app.MapGet("/health/ready",
+    async (CargoHubDbContext db, CancellationToken ct) =>
+        await db.Database.CanConnectAsync(ct)
+            ? Results.Ok(new { status = "ready", version = apiVersion })
+            : Results.StatusCode(
+                StatusCodes.Status503ServiceUnavailable))
+    .AllowAnonymous();
 
 app.Run();
