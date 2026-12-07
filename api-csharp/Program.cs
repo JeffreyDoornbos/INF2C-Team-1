@@ -9,6 +9,9 @@ using CargoHub.Api.Routing;
 using System.Reflection;
 
 var builder = WebApplication.CreateBuilder(args);
+// All built-in logging providers are replaced: free-text diagnostics can contain secrets.
+builder.Logging.ClearProviders();
+builder.Logging.AddProvider(new PrivacyConsoleLoggerProvider(Console.Out));
 var apiVersion = builder.Configuration["Api:Version"] ?? "v1";
 if (!System.Text.RegularExpressions.Regex.IsMatch(apiVersion, @"^v[1-9][0-9]*$"))
     throw new InvalidOperationException("Api:Version must be v1, v2, ...");

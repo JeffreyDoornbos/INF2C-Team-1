@@ -26,8 +26,8 @@ public sealed partial class AccessLogMiddleware(RequestDelegate next, TimeProvid
         var template = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
         template = template is null ? null : "/" + template.TrimStart('~', '/');
         if (template is not null && !EndpointTemplate().IsMatch(template)) template = null;
-        var requestId = context.TraceIdentifier;
-        if (!RequestIdPattern().IsMatch(requestId)) requestId = Guid.NewGuid().ToString("N");
+        // An independent server ID cannot inherit a client-supplied correlation value.
+        var requestId = Guid.NewGuid().ToString("N");
         var method = context.Request.Method;
         if (method is not ("GET" or "POST" or "PUT" or "DELETE" or "PATCH" or "HEAD" or "OPTIONS" or "CONNECT" or "TRACE"))
             method = "OTHER";
