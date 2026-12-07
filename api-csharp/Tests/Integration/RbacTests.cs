@@ -59,7 +59,7 @@ public sealed class RbacTests(PostgresFixture fixture)
     /// <summary>Root en admin mogen schrijven; user mag lezen maar geen rechten uitbreiden via eigen headers/body.</summary>
     [Theory]
     [InlineData("root", 201, 200)]
-    [InlineData("admin", 201, 403)]
+    [InlineData("admin", 201, 200)]
     [InlineData("user", 403, 403)]
     public async Task Roles_EnforceBusinessAndManagementBoundaries(string role, int writeStatus, int managementStatus)
     {
@@ -76,7 +76,7 @@ public sealed class RbacTests(PostgresFixture fixture)
         using var management = await client.GetAsync("/api/v1/accounts");
         Assert.Equal(managementStatus, (int)management.StatusCode);
         using var createAccount = await client.PostAsJsonAsync("/api/v1/accounts", new { name = "Escalation test", email = $"{Guid.NewGuid():N}@example.invalid", role = "root" });
-        Assert.Equal(role == "root" ? 201 : 403, (int)createAccount.StatusCode);
+        Assert.Equal(403, (int)createAccount.StatusCode);
     }
 
     /// <summary>Een sleutel met alleen leesrecht kan zelfs bij een root-account niet schrijven of andere resources lezen.</summary>
@@ -99,15 +99,18 @@ public sealed class RbacTests(PostgresFixture fixture)
     [Fact]
     public async Task AccountAndKeys_CompleteLifecycleWithoutLeakingSecrets()
     {
+        using var manager = fixture.Factory.CreateClient();
+        manager.DefaultRequestHeaders.Remove("API_KEY");
+        manager.DefaultRequestHeaders.Add("API_KEY", await Seed("admin"));
         var email = $"rbac-{Guid.NewGuid():N}@example.invalid";
-        using var created = await fixture.Client.PostAsJsonAsync("/api/v1/accounts", new { name = "RBAC user", email, role = "user" });
+        using var created = await manager.PostAsJsonAsync("/api/v1/accounts", new { name = "RBAC user", email, role = "user" });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         using var account = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
         var id = account.RootElement.GetProperty("id").GetInt32();
         var keys = new List<(int Id, string Secret)>();
         for (var i = 0; i < 2; i++)
         {
-            using var response = await fixture.Client.PostAsJsonAsync($"/api/v1/api_keys/{id}", new
+            using var response = await manager.PostAsJsonAsync($"/api/v1/api_keys/{id}", new
             {
                 app = "RBAC client " + i,
                 endpoint_access = new Dictionary<string, object> { ["items"] = new Dictionary<string, bool> { ["GET"] = true } }
@@ -118,7 +121,7 @@ public sealed class RbacTests(PostgresFixture fixture)
             Assert.True(body.RootElement.GetProperty("endpoint_access").GetProperty("items").GetProperty("GET").GetBoolean());
             keys.Add((body.RootElement.GetProperty("id").GetInt32(), body.RootElement.GetProperty("api_key").GetString()!));
         }
-        using var metadata = await fixture.Client.GetAsync($"/api/v1/api_keys/{id}");
+        using var metadata = await manager.GetAsync($"/api/v1/api_keys/{id}");
         var metadataText = await metadata.Content.ReadAsStringAsync();
         await using (var db = fixture.CreateContext())
         {
@@ -130,7 +133,7 @@ public sealed class RbacTests(PostgresFixture fixture)
                 Assert.DoesNotContain(stored.KeyHash, metadataText);
             }
         }
-        using var revoked = await fixture.Client.DeleteAsync($"/api/v1/api_keys/{keys[0].Id}");
+        using var revoked = await manager.DeleteAsync($"/api/v1/api_keys/{keys[0].Id}");
         Assert.Equal(HttpStatusCode.NoContent, revoked.StatusCode);
         await using var factory = new ApiFactory(fixture.ConnectionString, authenticated: false);
         using var client = factory.CreateClient();
@@ -141,7 +144,7 @@ public sealed class RbacTests(PostgresFixture fixture)
         client.DefaultRequestHeaders.Add("API_KEY", keys[1].Secret);
         using var allowed = await client.GetAsync("/api/v1/items");
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
-        using var disabled = await fixture.Client.PutAsJsonAsync($"/api/v1/accounts/{id}", new { name = "RBAC user", email, role = "user", is_active = false });
+        using var disabled = await manager.PutAsJsonAsync($"/api/v1/accounts/{id}", new { name = "RBAC user", email, role = "user", is_active = false });
         Assert.Equal(HttpStatusCode.OK, disabled.StatusCode);
         using var inactive = await client.GetAsync("/api/v1/items");
         Assert.Equal(HttpStatusCode.Unauthorized, inactive.StatusCode);
@@ -152,7 +155,7 @@ public sealed class RbacTests(PostgresFixture fixture)
     public async Task Management_RejectsInvalidRolesDuplicateEmailAndScopes()
     {
         var email = $"unique-{Guid.NewGuid():N}@example.invalid";
-        using var first = await fixture.Client.PostAsJsonAsync("/api/v1/accounts", new { name = "test", email, role = "user" });
+        using var first = await fixture.Client.PostAsJsonAsync("/api/v1/accounts", new { name = "test", email, role = "admin" });
         Assert.Equal(HttpStatusCode.Created, first.StatusCode);
         using var duplicate = await fixture.Client.PostAsJsonAsync("/api/v1/accounts", new { name = "test", email = email.ToUpperInvariant(), role = "admin" });
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
@@ -163,7 +166,7 @@ public sealed class RbacTests(PostgresFixture fixture)
         using var selfRevoke = await fixture.Client.DeleteAsync("/api/v1/api_keys/1");
         Assert.Equal(HttpStatusCode.Conflict, selfRevoke.StatusCode);
         using var rootUpdate = await fixture.Client.PutAsJsonAsync("/api/v1/accounts/1", new { name = "test", email = "root@example.invalid", role = "user", is_active = false });
-        Assert.Equal(HttpStatusCode.Conflict, rootUpdate.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, rootUpdate.StatusCode);
     }
 
     /// <summary>Een geldige root-sleutel werkt ook onder V2; de documentatie vraagt expliciet om API_KEY.</summary>

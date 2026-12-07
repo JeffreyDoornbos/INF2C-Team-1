@@ -13,7 +13,7 @@ public sealed class AccessRulesTests
         foreach (var method in AccessRules.Methods)
         {
             var management = AccessRules.ManagementResources.Contains(resource);
-            var expected = management ? role == "root" : role != "user" || method is "GET" or "HEAD";
+            var expected = management ? role is "root" or "admin" : role != "user" || method is "GET" or "HEAD";
             yield return [role, resource, method, expected];
         }
     }

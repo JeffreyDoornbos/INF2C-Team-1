@@ -12,7 +12,9 @@ public sealed class RbacOperationFilter : IOperationFilter
     {
         var resource = context.ApiDescription.RelativePath?.Split('/').ElementAtOrDefault(2) ?? "";
         var management = AccessRules.ManagementResources.Contains(resource);
-        operation.Description += "\n\n**Toegang:** " + (management ? "alleen root" :
+        operation.Description += "\n\n**Toegang:** " + (management ? (resource == "accounts"
+            ? "root beheert uitsluitend admins; admins beheren uitsluitend users. Rollen wijzigen is verboden. DELETE deactiveert account en alle sleutels; herhalen geeft 204"
+            : "root beheert sleutels van admins en eigen sleutels; admins beheren sleutels van users") :
             context.ApiDescription.HttpMethod is "GET" or "HEAD" ? "root, admin en user" : "root en admin") +
             ", mits endpoint_access van de API-sleutel de actie toestaat.";
         operation.Responses ??= new OpenApiResponses();
@@ -27,8 +29,8 @@ public sealed class RbacOperationFilter : IOperationFilter
             var sample = resource == "api_keys"
                 ? """{"app":"CargoHub dashboard","endpoint_access":{"items":{"GET":true},"warehouses":{"GET":true}}}"""
                 : context.ApiDescription.HttpMethod == "PUT"
-                    ? """{"name":"Demo gebruiker","email":"demo@example.invalid","role":"user","is_active":true}"""
-                    : """{"name":"Demo gebruiker","email":"demo@example.invalid","role":"user"}""";
+                    ? """{"name":"Demo gebruiker","email":"demo@example.invalid","role":"admin","is_active":true}"""
+                    : """{"name":"Demo gebruiker","email":"demo@example.invalid","role":"admin"}""";
             foreach (var media in content.Values) media.Example = JsonNode.Parse(sample);
         }
     }

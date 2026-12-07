@@ -173,14 +173,45 @@ public sealed class EncryptedRbacTests
             string rootBody =
                 await rootResponse.Content.ReadAsStringAsync();
 
-            Assert.Contains("root@example.invalid", rootBody);
+            Assert.DoesNotContain("root@example.invalid", rootBody); // Root-lijst toont uitsluitend admins.
             Assert.DoesNotContain("email_lookup_hash", rootBody);
             Assert.DoesNotContain(rootSecret, rootBody);
+
+            // Create an encrypted admin account.
+            string adminSecret = ApiKeySecrets.Generate();
+
+            await using (var db = new CargoHubDbContext(
+                options, encryptionService, hashService))
+            {
+                db.Accounts.Add(new Account
+                {
+                    Name = "GDPR Admin",
+                    Email = "admin@example.invalid",
+                    Role = "admin",
+                    ApiKeys =
+                    [
+                        new ApiKey
+                        {
+                            App = "GDPR admin test",
+                            KeyHash = ApiKeySecrets.Hash(adminSecret),
+                            EndpointAccess = JsonDocument.Parse(
+                                """{"*":{"*":true}}""")
+                        }
+                    ]
+                });
+
+                await db.SaveChangesAsync();
+            }
+
+            using var adminClient = factory.CreateClient();
+
+            adminClient.DefaultRequestHeaders.Add(
+                "API_KEY", adminSecret);
 
             // Create a user account through the API.
             const string userEmail = "user@example.invalid";
 
-            using var created = await rootClient.PostAsJsonAsync(
+            using var created = await adminClient.PostAsJsonAsync(
                 "/api/v1/accounts",
                 new
                 {
@@ -205,13 +236,13 @@ public sealed class EncryptedRbacTests
                 createdJson.RootElement.GetProperty("email").GetString());
 
             // Reject duplicate emails regardless of letter casing.
-            using var duplicate = await rootClient.PostAsJsonAsync(
+            using var duplicate = await adminClient.PostAsJsonAsync(
                 "/api/v1/accounts",
                 new
                 {
                     name = "Duplicate User",
                     email = userEmail.ToUpperInvariant(),
-                    role = "admin"
+                    role = "user"
                 });
 
             Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
@@ -219,7 +250,7 @@ public sealed class EncryptedRbacTests
             // Update the user's personal data.
             const string updatedEmail = "updated@example.invalid";
 
-            using var updated = await rootClient.PutAsJsonAsync(
+            using var updated = await adminClient.PutAsJsonAsync(
                 $"/api/v1/accounts/{userId}",
                 new
                 {
@@ -284,7 +315,7 @@ public sealed class EncryptedRbacTests
             }
 
             // Create API credentials for the encrypted user.
-            using var keyResponse = await rootClient.PostAsJsonAsync(
+            using var keyResponse = await adminClient.PostAsJsonAsync(
                 $"/api/v1/api_keys/{userId}",
                 new
                 {
@@ -334,37 +365,6 @@ public sealed class EncryptedRbacTests
 
             Assert.Equal(HttpStatusCode.Forbidden, deniedWrite.StatusCode);
 
-            // Create an encrypted admin account.
-            string adminSecret = ApiKeySecrets.Generate();
-
-            await using (var db = new CargoHubDbContext(
-                options, encryptionService, hashService))
-            {
-                db.Accounts.Add(new Account
-                {
-                    Name = "GDPR Admin",
-                    Email = "admin@example.invalid",
-                    Role = "admin",
-                    ApiKeys =
-                    [
-                        new ApiKey
-                        {
-                            App = "GDPR admin test",
-                            KeyHash = ApiKeySecrets.Hash(adminSecret),
-                            EndpointAccess = JsonDocument.Parse(
-                                """{"*":{"*":true}}""")
-                        }
-                    ]
-                });
-
-                await db.SaveChangesAsync();
-            }
-
-            using var adminClient = factory.CreateClient();
-
-            adminClient.DefaultRequestHeaders.Add(
-                "API_KEY", adminSecret);
-
             using var adminRead =
                 await adminClient.GetAsync("/api/v1/items");
 
@@ -384,7 +384,7 @@ public sealed class EncryptedRbacTests
             using var adminManagement =
                 await adminClient.GetAsync("/api/v1/accounts");
 
-            Assert.Equal(HttpStatusCode.Forbidden, adminManagement.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, adminManagement.StatusCode);
 
             // Requests without API key are unauthorized.
             using var anonymousClient = factory.CreateClient();
@@ -397,7 +397,7 @@ public sealed class EncryptedRbacTests
                 unauthorized.StatusCode);
 
             // Disable encrypted user account.
-            using var disabled = await rootClient.PutAsJsonAsync(
+            using var disabled = await adminClient.PutAsJsonAsync(
                 $"/api/v1/accounts/{userId}",
                 new
                 {
@@ -417,7 +417,7 @@ public sealed class EncryptedRbacTests
 
             // Check that account responses do not expose hashes or keys.
             using var accounts =
-                await rootClient.GetAsync("/api/v1/accounts");
+                await adminClient.GetAsync("/api/v1/accounts");
 
             Assert.Equal(HttpStatusCode.OK, accounts.StatusCode);
 
