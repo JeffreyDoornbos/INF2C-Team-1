@@ -62,3 +62,5 @@ Resultaten van 7 december 2026 staan in [audit-test-results.json](audit-test-res
 ```bash
 dotnet test tests/CargoHub.AccessLog.Tests/CargoHub.AccessLog.Tests.csproj --logger trx
 ```
+
+De bijgewerkte Compose-configuratie is syntactisch gevalideerd. De toen nog openstaande Docker-controle is inmiddels uitgevoerd bij [NFR 3.5](NFR-3.5-audit-autorisatie-tests.md): beide peerbronnen zijn leesbaar en read-only, met correct eigenaarschap en behoud na containervervanging. Ook de aanvullende controles met de echte API en PostgreSQL staan daar beschreven. Er is niet naar de VPS gedeployd.

@@ -1,0 +1,92 @@
+{
+  "checked_on": "2026-12-06",
+  "project": "cargohub-audit77-test-1bed6d06",
+  "scope": "Isolated actual deployment Compose, fresh PostgreSQL 16 volume; no existing containers, data or credentials used. Test ports dynamically allocated; proxy not started.",
+  "docker_version": "28.0.4",
+  "compose_version": "2.34.0-desktop.1",
+  "peer_history_readable_and_read_only": true,
+  "outcome": "passed",
+  "non_root_writing": {
+    "api-blue": {
+      "uid": 1654,
+      "directory_mode": "700",
+      "file_mode": "600"
+    },
+    "api-green": {
+      "uid": 1654,
+      "directory_mode": "700",
+      "file_mode": "600"
+    }
+  },
+  "read_only_rootfs": true,
+  "separate_named_volumes": {
+    "api-blue": "cargohub-audit77-test-1bed6d06_access-logs-blue",
+    "api-green": "cargohub-audit77-test-1bed6d06_access-logs-green"
+  },
+  "container_replacement_changed_id": true,
+  "blue_records_before_replacement": 2,
+  "blue_records_after_replacement": 3,
+  "original_blue_records_preserved": true,
+  "green_records_unchanged": true,
+  "utc_filenames_match_records": true,
+  "swagger_probes_excluded": true,
+  "runtime_records": [
+    {
+      "timestamp": "2026-12-07T13:14:04.105Z",
+      "request_id": "875ff026131b40828445fd0e0c79d2c4",
+      "http_method": "GET",
+      "endpoint": "/api/v2/health",
+      "account_id": -1,
+      "roles": [
+        "undefined"
+      ],
+      "status_code": 200,
+      "event": "request_completed",
+      "duration_ms": 28.579,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-07T13:14:04.278Z",
+      "request_id": "a8c4b074634d4b4ebc3a4f72bf079dbc",
+      "http_method": "GET",
+      "endpoint": "/api/v2",
+      "account_id": -1,
+      "roles": [
+        "undefined"
+      ],
+      "status_code": 200,
+      "event": "request_completed",
+      "duration_ms": 5.063,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-07T13:14:10.605Z",
+      "request_id": "aa87e88d07714a51b76a16ae93e61bb8",
+      "http_method": "GET",
+      "endpoint": "/api/v2/health",
+      "account_id": -1,
+      "roles": [
+        "undefined"
+      ],
+      "status_code": 200,
+      "event": "request_completed",
+      "duration_ms": 19.965,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-07T13:14:04.532Z",
+      "request_id": "afb4b3b6dd2b4f83828c1969000ba793",
+      "http_method": "GET",
+      "endpoint": "/api/v2/health",
+      "account_id": -1,
+      "roles": [
+        "undefined"
+      ],
+      "status_code": 200,
+      "event": "request_completed",
+      "duration_ms": 25.555,
+      "schema_version": "1.0"
+    }
+  ],
+  "isolated_test_containers_and_volumes_removed": true
+}
