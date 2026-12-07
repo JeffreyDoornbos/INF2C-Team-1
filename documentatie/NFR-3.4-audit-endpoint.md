@@ -2,7 +2,7 @@
 
 Issue [#76](https://github.com/JeffreyDoornbos/INF2C-Team-1/issues/76) voegt `GET /api/v1/access/audits` toe. Met de bestaande versieconfiguratie `Api:Version=v2` is dit `GET /api/v2/access/audits`. Er is geen extra onbeveiligde route buiten het API-prefix.
 
-De implementatie is aangesloten op de accountauthenticatie en het sleutelbeheer die tijdens deze taak op main beschikbaar kwamen, bronbasis fcc72d2 (inclusief #75). Er worden geen nieuwe accounts, API-keys of authenticatiebypasses geïntroduceerd.
+De implementatie is aangesloten op de accountauthenticatie en het sleutelbeheer op main, bronbasis fcc72d2 (inclusief #75). Er worden geen nieuwe accounts, API-keys of authenticatiebypasses geïntroduceerd.
 
 ## Gebruik en toegang
 
