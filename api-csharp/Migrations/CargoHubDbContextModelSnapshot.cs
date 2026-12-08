@@ -134,6 +134,45 @@ namespace CargoHub.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CargoHub.Api.Domain.BlockageNotification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("NotifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("notified_at");
+
+                    b.Property<int>("ProcessId")
+                        .HasColumnType("integer")
+                        .HasColumnName("process_id");
+
+                    b.Property<string>("ProcessType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("process_type");
+
+                    b.Property<DateTimeOffset>("StatusChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("status_changed_at");
+
+                    b.Property<int>("WarehouseId")
+                        .HasColumnType("integer")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessType", "ProcessId", "StatusChangedAt")
+                        .IsUnique();
+
+                    b.ToTable("blockage_notification", (string)null);
+                });
+
             modelBuilder.Entity("CargoHub.Api.Domain.Client", b =>
                 {
                     b.Property<int>("Id")
@@ -919,6 +958,12 @@ namespace CargoHub.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("address");
+
+                    b.Property<int>("BlockageCheckIntervalMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(15)
+                        .HasColumnName("blockage_check_interval_minutes");
 
                     b.Property<string>("City")
                         .IsRequired()

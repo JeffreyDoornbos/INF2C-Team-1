@@ -61,6 +61,11 @@ public class WarehousesController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<Warehouse>> AddWarehouse([FromBody] Warehouse warehouse)
     {
+        if (warehouse.BlockageCheckIntervalMinutes < 1)
+        {
+            return BadRequest("BlockageCheckIntervalMinutes must be at least 1.");
+        }
+
         // Populate timestamps on creation
         warehouse.CreatedAt = DateTimeOffset.UtcNow;
         warehouse.UpdatedAt = DateTimeOffset.UtcNow;
@@ -82,6 +87,11 @@ public class WarehousesController : ControllerBase
             return NotFound();
         }
 
+        if (updatedWarehouse.BlockageCheckIntervalMinutes < 1)
+        {
+            return BadRequest("BlockageCheckIntervalMinutes must be at least 1.");
+        }
+
         // Apply updated field values
         existingWarehouse.Code = updatedWarehouse.Code;
         existingWarehouse.Name = updatedWarehouse.Name;
@@ -94,6 +104,7 @@ public class WarehousesController : ControllerBase
         existingWarehouse.ContactPhone = updatedWarehouse.ContactPhone;
         existingWarehouse.ContactEmail = updatedWarehouse.ContactEmail;
         existingWarehouse.UpdatedAt = DateTimeOffset.UtcNow;
+        existingWarehouse.BlockageCheckIntervalMinutes = updatedWarehouse.BlockageCheckIntervalMinutes;
 
         await _context.SaveChangesAsync();
 

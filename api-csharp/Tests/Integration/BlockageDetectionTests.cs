@@ -1,0 +1,185 @@
+using CargoHub.Api.IntegrationTests.Infrastructure;
+using CargoHub.Api.Data;
+using CargoHub.Api.Domain;
+using CargoHub.Api.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace CargoHub.Api.IntegrationTests.Integration;
+
+/// <summary>Test de blokkadedetectie rechtstreeks op PostgreSQL.</summary>
+[Collection("PostgreSQL API")]
+public sealed class BlockageDetectionTests(PostgresFixture fixture)
+{
+    [Fact]
+    public async Task CheckWarehouse_OldBlockages_AreRegisteredOnlyOnce()
+    {
+        var oldTime = DateTimeOffset.UtcNow.AddMinutes(-20);
+
+        await using (var db = fixture.CreateContext())
+        {
+            db.Clients.Add(new Client
+            {
+                Id = 701,
+                Name = "Blockage test client"
+            });
+
+            db.Orders.Add(new Order
+            {
+                Id = 701,
+                ClientId = 701,
+                ShipToClientId = 701,
+                BillToClientId = 701,
+                WarehouseId = 1,
+                Reference = "BLOCK-ORDER-701",
+                OrderStatus = "Pending",
+                StatusChangedAt = oldTime,
+                OrderDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                RequestDate = DateOnly.FromDateTime(DateTime.UtcNow)
+            });
+
+            db.Shipments.Add(new Shipment
+            {
+                Id = 701,
+                Reference = "BLOCK-SHIPMENT-701",
+                OrderId = 701,
+                ShipmentDate = oldTime,
+                ShipmentType = "Standard",
+                ShipmentStatus = "Scheduled",
+                StatusChangedAt = oldTime,
+                CarrierName = "Test carrier",
+                ShippingMethod = "Road",
+                PaymentType = "Prepaid"
+            });
+
+            db.Locations.AddRange(
+                new Location { Id = 701, WarehouseId = 1, Code = "BLOCK-SOURCE" },
+                new Location { Id = 702, WarehouseId = 1, Code = "BLOCK-DESTINATION" });
+
+            db.Transfers.Add(new Transfer
+            {
+                Id = 701,
+                Reference = "BLOCK-TRANSFER-701",
+                FromLocationId = 701,
+                ToLocationId = 702,
+                TransferStatus = "Scheduled",
+                StatusChangedAt = oldTime
+            });
+
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = fixture.CreateContext())
+        {
+            var service = new BlockageDetectionService(
+                db,
+                NullLogger<BlockageDetectionService>.Instance);
+
+            await service.CheckWarehouseAsync(1, CancellationToken.None);
+            await service.CheckWarehouseAsync(1, CancellationToken.None);
+        }
+
+        await using (var verification = fixture.CreateContext())
+        {
+            var notifications = await verification.BlockageNotifications
+                .AsNoTracking()
+                .Where(x => x.ProcessId == 701)
+                .OrderBy(x => x.ProcessType)
+                .ToListAsync();
+
+            Assert.Equal(3, notifications.Count);
+            Assert.Contains(notifications, x => x.ProcessType == "Order");
+            Assert.Contains(notifications, x => x.ProcessType == "Shipment");
+            Assert.Contains(notifications, x => x.ProcessType == "Transfer");
+        }
+    }
+
+    [Fact]
+    public async Task CheckWarehouse_RecentPendingOrder_IsNotRegistered()
+    {
+        await using (var db = fixture.CreateContext())
+        {
+            db.Clients.Add(new Client
+            {
+                Id = 702,
+                Name = "Recent blockage test client"
+            });
+
+            db.Orders.Add(new Order
+            {
+                Id = 702,
+                ClientId = 702,
+                ShipToClientId = 702,
+                BillToClientId = 702,
+                WarehouseId = 1,
+                Reference = "BLOCK-ORDER-702",
+                OrderStatus = "Pending",
+                StatusChangedAt = DateTimeOffset.UtcNow.AddMinutes(-5),
+                OrderDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                RequestDate = DateOnly.FromDateTime(DateTime.UtcNow)
+            });
+
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = fixture.CreateContext())
+        {
+            var service = new BlockageDetectionService(
+                db,
+                NullLogger<BlockageDetectionService>.Instance);
+
+            await service.CheckWarehouseAsync(1, CancellationToken.None);
+        }
+
+        await using (var verification = fixture.CreateContext())
+        {
+            Assert.False(await verification.BlockageNotifications
+                .AnyAsync(x => x.ProcessType == "Order" && x.ProcessId == 702));
+        }
+    }
+
+    [Fact]
+    public async Task CheckWarehouse_ShippedOrder_IsNotRegistered()
+    {
+        await using (var db = fixture.CreateContext())
+        {
+            db.Clients.Add(new Client
+            {
+                Id = 703,
+                Name = "Shipped test client"
+            });
+
+            db.Orders.Add(new Order
+            {
+                Id = 703,
+                ClientId = 703,
+                ShipToClientId = 703,
+                BillToClientId = 703,
+                WarehouseId = 1,
+                Reference = "BLOCK-ORDER-703",
+                OrderStatus = "Shipped",
+                StatusChangedAt = DateTimeOffset.UtcNow.AddMinutes(-30),
+                OrderDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                RequestDate = DateOnly.FromDateTime(DateTime.UtcNow)
+            });
+
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = fixture.CreateContext())
+        {
+            var service = new BlockageDetectionService(
+                db,
+                NullLogger<BlockageDetectionService>.Instance);
+
+            await service.CheckWarehouseAsync(1, CancellationToken.None);
+        }
+
+        await using (var verification = fixture.CreateContext())
+        {
+            Assert.False(await verification.BlockageNotifications
+                .AnyAsync(x => x.ProcessType == "Order" && x.ProcessId == 703));
+        }
+    }
+
+}

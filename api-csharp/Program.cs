@@ -76,6 +76,7 @@ builder.Services.AddScoped<ShipmentItemStore>();
 builder.Services.AddScoped<ShipmentService>();
 builder.Services.AddScoped<TransferItemStore>();
 builder.Services.AddScoped<TransferService>();
+builder.Services.AddScoped<BlockageDetectionService>();
 builder.Services.AddScoped<AccountManagementService>();
 builder.Services.AddAuthentication(ApiKeyAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthenticationHandler.SchemeName, _ => { });
@@ -129,6 +130,7 @@ builder.Services.AddOptions<AccessLogOptions>()
     .Validate(options => !string.IsNullOrWhiteSpace(options.Directory), "AccessLog:Directory is required.")
     .ValidateOnStart();
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+builder.Services.AddHostedService<BlockageDetectionWorker>();
 builder.Services.AddSingleton<DailyAccessLogWriter>();
 builder.Services.AddOptions<AuditOptions>()
     .Bind(builder.Configuration.GetSection("Audit"))

@@ -15,4 +15,5 @@ public sealed class Warehouse
     public string ContactEmail { get; set; } = string.Empty;
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+    public int BlockageCheckIntervalMinutes { get; set; } = 15;
 }
