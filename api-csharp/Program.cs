@@ -77,6 +77,7 @@ builder.Services.AddScoped<ShipmentService>();
 builder.Services.AddScoped<TransferItemStore>();
 builder.Services.AddScoped<TransferService>();
 builder.Services.AddScoped<BlockageDetectionService>();
+builder.Services.AddHttpClient<IEmailService, ResendEmailService>();
 builder.Services.AddScoped<AccountManagementService>();
 builder.Services.AddAuthentication(ApiKeyAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthenticationHandler.SchemeName, _ => { });
