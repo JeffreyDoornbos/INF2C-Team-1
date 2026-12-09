@@ -1,3 +1,4 @@
+
 using CargoHub.Api.IntegrationTests.Infrastructure;
 using CargoHub.Api.Data;
 using CargoHub.Api.Domain;
@@ -11,6 +12,21 @@ namespace CargoHub.Api.IntegrationTests.Integration;
 [Collection("PostgreSQL API")]
 public sealed class BlockageDetectionTests(PostgresFixture fixture)
 {
+    private sealed class RecordingEmailService : IEmailService
+    {
+        public List<(string Recipient, string Subject, string Text)> SentEmails { get; } = [];
+
+        public Task SendAsync(
+            string recipient,
+            string subject,
+            string text,
+            CancellationToken cancellationToken)
+        {
+            SentEmails.Add((recipient, subject, text));
+            return Task.CompletedTask;
+        }
+    }
+
     [Fact]
     public async Task CheckWarehouse_OldBlockages_AreRegisteredOnlyOnce()
     {
@@ -69,10 +85,13 @@ public sealed class BlockageDetectionTests(PostgresFixture fixture)
             await db.SaveChangesAsync();
         }
 
+        var emailService = new RecordingEmailService();
+
         await using (var db = fixture.CreateContext())
         {
             var service = new BlockageDetectionService(
                 db,
+                emailService,
                 NullLogger<BlockageDetectionService>.Instance);
 
             await service.CheckWarehouseAsync(1, CancellationToken.None);
@@ -91,7 +110,28 @@ public sealed class BlockageDetectionTests(PostgresFixture fixture)
             Assert.Contains(notifications, x => x.ProcessType == "Order");
             Assert.Contains(notifications, x => x.ProcessType == "Shipment");
             Assert.Contains(notifications, x => x.ProcessType == "Transfer");
+
+            Assert.All(notifications, notification =>
+            {
+                Assert.NotNull(notification.EmailSentAt);
+                Assert.Equal(1, notification.EmailAttempts);
+                Assert.Null(notification.LastEmailError);
+            });
         }
+
+        Assert.Equal(3, emailService.SentEmails.Count);
+        Assert.All(emailService.SentEmails, email =>
+        {
+            Assert.Equal("root-ci@example.invalid", email.Recipient);
+            Assert.Contains("Updated at:", email.Text);
+        });
+
+        Assert.Contains(emailService.SentEmails,
+            email => email.Text.Contains("Type: order"));
+        Assert.Contains(emailService.SentEmails,
+            email => email.Text.Contains("Type: shipment"));
+        Assert.Contains(emailService.SentEmails,
+            email => email.Text.Contains("Type: transfer"));
     }
 
     [Fact]
@@ -122,10 +162,13 @@ public sealed class BlockageDetectionTests(PostgresFixture fixture)
             await db.SaveChangesAsync();
         }
 
+        var emailService = new RecordingEmailService();
+
         await using (var db = fixture.CreateContext())
         {
             var service = new BlockageDetectionService(
                 db,
+                emailService,
                 NullLogger<BlockageDetectionService>.Instance);
 
             await service.CheckWarehouseAsync(1, CancellationToken.None);
@@ -136,6 +179,8 @@ public sealed class BlockageDetectionTests(PostgresFixture fixture)
             Assert.False(await verification.BlockageNotifications
                 .AnyAsync(x => x.ProcessType == "Order" && x.ProcessId == 702));
         }
+
+        Assert.Empty(emailService.SentEmails);
     }
 
     [Fact]
@@ -166,10 +211,13 @@ public sealed class BlockageDetectionTests(PostgresFixture fixture)
             await db.SaveChangesAsync();
         }
 
+        var emailService = new RecordingEmailService();
+
         await using (var db = fixture.CreateContext())
         {
             var service = new BlockageDetectionService(
                 db,
+                emailService,
                 NullLogger<BlockageDetectionService>.Instance);
 
             await service.CheckWarehouseAsync(1, CancellationToken.None);
@@ -180,6 +228,7 @@ public sealed class BlockageDetectionTests(PostgresFixture fixture)
             Assert.False(await verification.BlockageNotifications
                 .AnyAsync(x => x.ProcessType == "Order" && x.ProcessId == 703));
         }
-    }
 
+        Assert.Empty(emailService.SentEmails);
+    }
 }

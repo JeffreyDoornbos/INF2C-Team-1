@@ -9,22 +9,26 @@ public sealed class ResendEmailService(
     IConfiguration configuration) : IEmailService
 {
     public async Task SendAsync(
+        string recipient,
         string subject,
         string text,
         CancellationToken cancellationToken)
     {
         var apiKey = configuration["Resend:ApiKey"];
         var fromEmail = configuration["Resend:FromEmail"];
-        var toEmail = configuration["Resend:ToEmail"];
 
         if (string.IsNullOrWhiteSpace(apiKey))
-            throw new InvalidOperationException("Resend API key is not configured.");
+            throw new InvalidOperationException(
+                "Resend API key is not configured.");
 
         if (string.IsNullOrWhiteSpace(fromEmail))
-            throw new InvalidOperationException("Resend sender address is not configured.");
+            throw new InvalidOperationException(
+                "Resend sender address is not configured.");
 
-        if (string.IsNullOrWhiteSpace(toEmail))
-            throw new InvalidOperationException("Resend recipient address is not configured.");
+        if (string.IsNullOrWhiteSpace(recipient))
+            throw new ArgumentException(
+                "Recipient is required.",
+                nameof(recipient));
 
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
@@ -38,7 +42,7 @@ public sealed class ResendEmailService(
         request.Content = JsonContent.Create(new
         {
             from = fromEmail,
-            to = new[] { toEmail },
+            to = new[] { recipient },
             subject,
             text
         });

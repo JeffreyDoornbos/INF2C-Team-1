@@ -1,11 +1,13 @@
 
 using CargoHub.Api.Data;
+using CargoHub.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace CargoHub.Api.Services;
 
 public sealed class BlockageDetectionService(
     CargoHubDbContext db,
+    IEmailService emailService,
     ILogger<BlockageDetectionService> logger)
 {
     private const int BlockageThresholdMinutes = 15;
@@ -24,14 +26,18 @@ public sealed class BlockageDetectionService(
         var threshold = DateTimeOffset.UtcNow
             .AddMinutes(-BlockageThresholdMinutes);
 
-        // Orders die langer dan 15 minuten Pending zijn.
         var blockedOrders = await db.Orders
             .AsNoTracking()
             .Where(x =>
                 x.WarehouseId == warehouseId &&
                 x.OrderStatus == "Pending" &&
                 x.StatusChangedAt < threshold)
-            .Select(x => new { x.Id, x.StatusChangedAt })
+            .Select(x => new
+            {
+                x.Id,
+                x.StatusChangedAt,
+                x.UpdatedAt
+            })
             .ToListAsync(cancellationToken);
 
         foreach (var order in blockedOrders)
@@ -41,11 +47,10 @@ public sealed class BlockageDetectionService(
                 "Order",
                 order.Id,
                 order.StatusChangedAt,
+                order.UpdatedAt,
                 cancellationToken);
         }
 
-        // Shipments die langer dan 15 minuten Scheduled zijn.
-        // Het magazijn wordt bepaald via de gekoppelde order.
         var blockedShipments =
             await (
                 from shipment in db.Shipments.AsNoTracking()
@@ -57,7 +62,8 @@ public sealed class BlockageDetectionService(
                 select new
                 {
                     shipment.Id,
-                    shipment.StatusChangedAt
+                    shipment.StatusChangedAt,
+                    shipment.UpdatedAt
                 })
             .ToListAsync(cancellationToken);
 
@@ -68,11 +74,10 @@ public sealed class BlockageDetectionService(
                 "Shipment",
                 shipment.Id,
                 shipment.StatusChangedAt,
+                shipment.UpdatedAt,
                 cancellationToken);
         }
 
-        // Transfers die langer dan 15 minuten Scheduled zijn.
-        // Het magazijn wordt bepaald via de bronlocatie.
         var blockedTransfers =
             await (
                 from transfer in db.Transfers.AsNoTracking()
@@ -84,7 +89,8 @@ public sealed class BlockageDetectionService(
                 select new
                 {
                     transfer.Id,
-                    transfer.StatusChangedAt
+                    transfer.StatusChangedAt,
+                    transfer.UpdatedAt
                 })
             .ToListAsync(cancellationToken);
 
@@ -95,6 +101,7 @@ public sealed class BlockageDetectionService(
                 "Transfer",
                 transfer.Id,
                 transfer.StatusChangedAt,
+                transfer.UpdatedAt,
                 cancellationToken);
         }
     }
@@ -104,11 +111,10 @@ public sealed class BlockageDetectionService(
         string processType,
         int processId,
         DateTimeOffset statusChangedAt,
+        DateTimeOffset updatedAt,
         CancellationToken cancellationToken)
     {
-        // De unieke index voorkomt dubbele registraties,
-        // ook wanneer een controle gelijktijdig wordt uitgevoerd.
-        var rowsAffected = await db.Database.ExecuteSqlInterpolatedAsync(
+        await db.Database.ExecuteSqlInterpolatedAsync(
             $"""
             INSERT INTO blockage_notification
                 (warehouse_id, process_type, process_id, status_changed_at, notified_at)
@@ -120,14 +126,82 @@ public sealed class BlockageDetectionService(
             """,
             cancellationToken);
 
-        // Alleen loggen wanneer deze blokkade nieuw is geregistreerd.
-        if (rowsAffected > 0)
+        var notification = await db.BlockageNotifications
+            .SingleAsync(
+                x => x.ProcessType == processType
+                    && x.ProcessId == processId
+                    && x.StatusChangedAt == statusChangedAt,
+                cancellationToken);
+
+        // Een succesvolle melding wordt nooit opnieuw verstuurd.
+        if (notification.EmailSentAt.HasValue)
+            return;
+
+        var rootEmail = await db.Accounts
+            .AsNoTracking()
+            .Where(x => x.Role == "root")
+            .OrderBy(x => x.Id)
+            .Select(x => x.Email)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        notification.EmailAttempts++;
+
+        // Poging eerst opslaan, zodat deze ook bij een crash geregistreerd blijft.
+        await db.SaveChangesAsync(cancellationToken);
+
+        try
         {
+            if (string.IsNullOrWhiteSpace(rootEmail))
+            {
+                throw new InvalidOperationException(
+                    "No root account email address is configured.");
+            }
+
+            var emailType = processType.ToLowerInvariant();
+
+            var subject = $"CargoHub blockage detected: {emailType} #{processId}";
+
+            var text = $"""
+                A possible blockage has been detected in CargoHub.
+
+                Type: {emailType}
+                ID: {processId}
+                Updated at: {updatedAt:O}
+                Warehouse ID: {warehouseId}
+                """;
+
+            await emailService.SendAsync(
+                rootEmail,
+                subject,
+                text,
+                cancellationToken);
+
+            notification.EmailSentAt = DateTimeOffset.UtcNow;
+            notification.LastEmailError = null;
+
+            await db.SaveChangesAsync(cancellationToken);
+
             logger.LogWarning(
-                "Blockage detected for {ProcessType} {ProcessId} in warehouse {WarehouseId}",
+                "Blockage email sent for {ProcessType} {ProcessId} to root account.",
                 processType,
-                processId,
-                warehouseId);
+                processId);
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            notification.LastEmailError = exception.Message;
+
+            await db.SaveChangesAsync(cancellationToken);
+
+            logger.LogError(
+                exception,
+                "Failed to send blockage email for {ProcessType} {ProcessId}.",
+                processType,
+                processId);
         }
     }
 }
