@@ -147,6 +147,9 @@ public sealed class CargoHubDbContext(
             .Property(x => x.ProcessType)
             .HasMaxLength(20)
             .IsRequired();
+        model.Entity<BlockageNotification>()
+            .Property(x => x.LastEmailError)
+            .HasMaxLength(2000);
         model.Entity<Warehouse>()
             .Property(w => w.BlockageCheckIntervalMinutes)
             .HasDefaultValue(15);

@@ -14,4 +14,9 @@ public sealed class BlockageNotification
     public DateTimeOffset StatusChangedAt { get; set; }
 
     public DateTimeOffset NotifiedAt { get; set; }
+    public DateTimeOffset? EmailSentAt { get; set; }
+
+    public int EmailAttempts { get; set; }
+
+    public string? LastEmailError { get; set; }
 }
