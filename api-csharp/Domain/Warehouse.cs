@@ -16,4 +16,7 @@ public sealed class Warehouse
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public int BlockageCheckIntervalMinutes { get; set; } = 15;
+    public int OrderBlockageThresholdMinutes { get; set; } = 15;
+    public int ShipmentBlockageThresholdMinutes { get; set; } = 15;
+    public int TransferBlockageThresholdMinutes { get; set; } = 15;
 }

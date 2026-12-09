@@ -1019,10 +1019,22 @@ namespace CargoHub.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<int>("OrderBlockageThresholdMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("order_blockage_threshold_minutes");
+
                     b.Property<string>("Province")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("province");
+
+                    b.Property<int>("ShipmentBlockageThresholdMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("shipment_blockage_threshold_minutes");
+
+                    b.Property<int>("TransferBlockageThresholdMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("transfer_blockage_threshold_minutes");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()

@@ -10,28 +10,36 @@ public sealed class BlockageDetectionService(
     IEmailService emailService,
     ILogger<BlockageDetectionService> logger)
 {
-    private const int BlockageThresholdMinutes = 15;
-
     public async Task CheckWarehouseAsync(
         int warehouseId,
         CancellationToken cancellationToken)
     {
-        var warehouseExists = await db.Warehouses
+        var warehouse = await db.Warehouses
             .AsNoTracking()
-            .AnyAsync(x => x.Id == warehouseId, cancellationToken);
+            .SingleOrDefaultAsync(
+                x => x.Id == warehouseId,
+                cancellationToken);
 
-        if (!warehouseExists)
+        if (warehouse is null)
             return;
 
-        var threshold = DateTimeOffset.UtcNow
-            .AddMinutes(-BlockageThresholdMinutes);
+        var now = DateTimeOffset.UtcNow;
+
+        var orderThreshold = now.AddMinutes(
+            -warehouse.OrderBlockageThresholdMinutes);
+
+        var shipmentThreshold = now.AddMinutes(
+            -warehouse.ShipmentBlockageThresholdMinutes);
+
+        var transferThreshold = now.AddMinutes(
+            -warehouse.TransferBlockageThresholdMinutes);
 
         var blockedOrders = await db.Orders
             .AsNoTracking()
             .Where(x =>
                 x.WarehouseId == warehouseId &&
                 x.OrderStatus == "Pending" &&
-                x.StatusChangedAt < threshold)
+                x.StatusChangedAt < orderThreshold)
             .Select(x => new
             {
                 x.Id,
@@ -58,7 +66,7 @@ public sealed class BlockageDetectionService(
                     on shipment.OrderId equals (int?)order.Id
                 where order.WarehouseId == warehouseId
                     && shipment.ShipmentStatus == "Scheduled"
-                    && shipment.StatusChangedAt < threshold
+                    && shipment.StatusChangedAt < shipmentThreshold
                 select new
                 {
                     shipment.Id,
@@ -85,7 +93,7 @@ public sealed class BlockageDetectionService(
                     on transfer.FromLocationId equals location.Id
                 where location.WarehouseId == warehouseId
                     && transfer.TransferStatus == "Scheduled"
-                    && transfer.StatusChangedAt < threshold
+                    && transfer.StatusChangedAt < transferThreshold
                 select new
                 {
                     transfer.Id,
@@ -133,7 +141,6 @@ public sealed class BlockageDetectionService(
                     && x.StatusChangedAt == statusChangedAt,
                 cancellationToken);
 
-        // Een succesvolle melding wordt nooit opnieuw verstuurd.
         if (notification.EmailSentAt.HasValue)
             return;
 
@@ -146,7 +153,6 @@ public sealed class BlockageDetectionService(
 
         notification.EmailAttempts++;
 
-        // Poging eerst opslaan, zodat deze ook bij een crash geregistreerd blijft.
         await db.SaveChangesAsync(cancellationToken);
 
         try
