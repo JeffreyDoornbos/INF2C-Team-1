@@ -1,1 +1,12 @@
-{"version":1,"isRoot":true,"tools":{"dotnet-ef":{"version":"10.0.13","commands":["dotnet-ef"]}}}
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "dotnet-ef": {
+      "version": "11.0.0",
+      "commands": [
+        "dotnet-ef"
+      ]
+    }
+  }
+}
