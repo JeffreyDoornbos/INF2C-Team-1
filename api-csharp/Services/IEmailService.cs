@@ -1,3 +1,4 @@
+
 namespace CargoHub.Api.Services;
 
 public interface IEmailService
@@ -6,5 +7,6 @@ public interface IEmailService
         string recipient,
         string subject,
         string text,
+        string idempotencyKey,
         CancellationToken cancellationToken);
 }

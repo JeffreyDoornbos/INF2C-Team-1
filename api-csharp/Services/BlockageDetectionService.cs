@@ -10,6 +10,10 @@ public sealed class BlockageDetectionService(
     IEmailService emailService,
     ILogger<BlockageDetectionService> logger)
 {
+    // Een vast claimvenster. Dit is langer dan de standaard
+    // HttpClient-time-out van 100 seconden.
+    private static readonly TimeSpan ClaimDuration = TimeSpan.FromMinutes(3);
+
     public async Task CheckWarehouseAsync(
         int warehouseId,
         CancellationToken cancellationToken)
@@ -56,6 +60,7 @@ public sealed class BlockageDetectionService(
                 order.Id,
                 order.StatusChangedAt,
                 order.UpdatedAt,
+                warehouse.OrderBlockageThresholdMinutes,
                 cancellationToken);
         }
 
@@ -83,6 +88,7 @@ public sealed class BlockageDetectionService(
                 shipment.Id,
                 shipment.StatusChangedAt,
                 shipment.UpdatedAt,
+                warehouse.ShipmentBlockageThresholdMinutes,
                 cancellationToken);
         }
 
@@ -110,6 +116,7 @@ public sealed class BlockageDetectionService(
                 transfer.Id,
                 transfer.StatusChangedAt,
                 transfer.UpdatedAt,
+                warehouse.TransferBlockageThresholdMinutes,
                 cancellationToken);
         }
     }
@@ -120,8 +127,10 @@ public sealed class BlockageDetectionService(
         int processId,
         DateTimeOffset statusChangedAt,
         DateTimeOffset updatedAt,
+        int thresholdMinutes,
         CancellationToken cancellationToken)
     {
+        // Registreer de blokkade altijd, ook als e-mail uitstaat.
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"""
             INSERT INTO blockage_notification
@@ -135,6 +144,7 @@ public sealed class BlockageDetectionService(
             cancellationToken);
 
         var notification = await db.BlockageNotifications
+            .AsNoTracking()
             .SingleAsync(
                 x => x.ProcessType == processType
                     && x.ProcessId == processId
@@ -144,28 +154,80 @@ public sealed class BlockageDetectionService(
         if (notification.EmailSentAt.HasValue)
             return;
 
-        var rootEmail = await db.Accounts
+        // Controleer de actuele globale instelling.
+        var settings = await db.BlockageEmailSettings
             .AsNoTracking()
-            .Where(x => x.Role == "root")
-            .OrderBy(x => x.Id)
-            .Select(x => x.Email)
-            .FirstOrDefaultAsync(cancellationToken);
+            .SingleOrDefaultAsync(
+                x => x.Id == 1,
+                cancellationToken);
 
-        notification.EmailAttempts++;
+        if (settings?.Enabled != true || !settings.EnabledAt.HasValue)
+            return;
 
-        await db.SaveChangesAsync(cancellationToken);
+        // De blokkade ontstaat op het moment dat de drempel wordt bereikt.
+        var blockedAt = statusChangedAt.AddMinutes(thresholdMinutes);
+
+        if (blockedAt < settings.EnabledAt.Value)
+            return;
+
+        // Claim de notificatie atomisch.
+        var claimToken = Guid.NewGuid();
+        var claimTime = DateTimeOffset.UtcNow;
+        var claimExpiredBefore = claimTime.Subtract(ClaimDuration);
+
+        var claimedRows = await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            UPDATE blockage_notification
+            SET
+                email_claim_token = {claimToken},
+                email_claimed_at = {claimTime},
+                email_attempts = email_attempts + 1
+            WHERE id = {notification.Id}
+              AND email_sent_at IS NULL
+              AND (
+                    email_claimed_at IS NULL
+                    OR email_claimed_at < {claimExpiredBefore}
+              )
+            """,
+            cancellationToken);
+
+        if (claimedRows != 1)
+            return;
 
         try
         {
-            if (string.IsNullOrWhiteSpace(rootEmail))
+            // Controleer opnieuw vlak vóór het versturen.
+            var currentSettings = await db.BlockageEmailSettings
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    x => x.Id == 1,
+                    cancellationToken);
+
+            if (currentSettings?.Enabled != true
+                || currentSettings.EnabledAt != settings.EnabledAt)
+            {
+                await ReleaseClaimAsync(
+                    notification.Id,
+                    claimToken,
+                    null,
+                    cancellationToken);
+
+                return;
+            }
+
+            // Gebruik het ingestelde e-mailadres van de floormanager.
+            var floorManagerEmail = currentSettings.FloorManagerEmail;
+
+            if (string.IsNullOrWhiteSpace(floorManagerEmail))
             {
                 throw new InvalidOperationException(
-                    "No root account email address is configured.");
+                    "No floor manager email address is configured.");
             }
 
             var emailType = processType.ToLowerInvariant();
 
-            var subject = $"CargoHub blockage detected: {emailType} #{processId}";
+            var subject =
+                $"CargoHub blockage detected: {emailType} #{processId}";
 
             var text = $"""
                 A possible blockage has been detected in CargoHub.
@@ -176,32 +238,59 @@ public sealed class BlockageDetectionService(
                 Warehouse ID: {warehouseId}
                 """;
 
+            // Dezelfde notificatie krijgt bij iedere retry dezelfde sleutel.
+            var idempotencyKey =
+                $"blockage-notification/{notification.Id}";
+
             await emailService.SendAsync(
-                rootEmail,
+                floorManagerEmail.Trim(),
                 subject,
                 text,
+                idempotencyKey,
                 cancellationToken);
 
-            notification.EmailSentAt = DateTimeOffset.UtcNow;
-            notification.LastEmailError = null;
+            // Alleen de worker die de claim bezit, mag deze afronden.
+            var completedRows = await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                UPDATE blockage_notification
+                SET
+                    email_sent_at = {DateTimeOffset.UtcNow},
+                    last_email_error = NULL,
+                    email_claim_token = NULL,
+                    email_claimed_at = NULL
+                WHERE id = {notification.Id}
+                  AND email_claim_token = {claimToken}
+                """,
+                cancellationToken);
 
-            await db.SaveChangesAsync(cancellationToken);
-
-            logger.LogWarning(
-                "Blockage email sent for {ProcessType} {ProcessId} to root account.",
-                processType,
-                processId);
+            if (completedRows == 1)
+            {
+                logger.LogWarning(
+                    "Blockage email sent for {ProcessType} {ProcessId} to the floor manager.",
+                    processType,
+                    processId);
+            }
+            else
+            {
+                logger.LogWarning(
+                    "Email request completed, but claim ownership was lost for notification {NotificationId}.",
+                    notification.Id);
+            }
         }
         catch (OperationCanceledException)
             when (cancellationToken.IsCancellationRequested)
         {
+            // Laat de claim verlopen. Een volgende worker kan daarna
+            // opnieuw proberen met dezelfde idempotency key.
             throw;
         }
         catch (Exception exception)
         {
-            notification.LastEmailError = exception.Message;
-
-            await db.SaveChangesAsync(cancellationToken);
+            await ReleaseClaimAsync(
+                notification.Id,
+                claimToken,
+                exception.Message,
+                cancellationToken);
 
             logger.LogError(
                 exception,
@@ -209,5 +298,24 @@ public sealed class BlockageDetectionService(
                 processType,
                 processId);
         }
+    }
+
+    private async Task ReleaseClaimAsync(
+        int notificationId,
+        Guid claimToken,
+        string? error,
+        CancellationToken cancellationToken)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            UPDATE blockage_notification
+            SET
+                email_claim_token = NULL,
+                email_claimed_at = NULL,
+                last_email_error = {error}
+            WHERE id = {notificationId}
+              AND email_claim_token = {claimToken}
+            """,
+            cancellationToken);
     }
 }

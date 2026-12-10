@@ -12,23 +12,28 @@ public sealed class ResendEmailService(
         string recipient,
         string subject,
         string text,
+        string idempotencyKey,
         CancellationToken cancellationToken)
     {
         var apiKey = configuration["Resend:ApiKey"];
         var fromEmail = configuration["Resend:FromEmail"];
 
         if (string.IsNullOrWhiteSpace(apiKey))
-            throw new InvalidOperationException(
-                "Resend API key is not configured.");
+            throw new InvalidOperationException("Resend API key is not configured.");
 
         if (string.IsNullOrWhiteSpace(fromEmail))
-            throw new InvalidOperationException(
-                "Resend sender address is not configured.");
+            throw new InvalidOperationException("Resend sender address is not configured.");
 
         if (string.IsNullOrWhiteSpace(recipient))
+            throw new ArgumentException("Recipient is required.", nameof(recipient));
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+            throw new ArgumentException("Idempotency key is required.", nameof(idempotencyKey));
+
+        if (idempotencyKey.Length > 256)
             throw new ArgumentException(
-                "Recipient is required.",
-                nameof(recipient));
+                "Idempotency key cannot exceed 256 characters.",
+                nameof(idempotencyKey));
 
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
@@ -38,6 +43,7 @@ public sealed class ResendEmailService(
             new AuthenticationHeaderValue("Bearer", apiKey);
 
         request.Headers.UserAgent.ParseAdd("CargoHub/1.0");
+        request.Headers.Add("Idempotency-Key", idempotencyKey);
 
         request.Content = JsonContent.Create(new
         {

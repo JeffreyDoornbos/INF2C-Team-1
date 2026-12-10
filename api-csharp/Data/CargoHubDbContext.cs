@@ -30,6 +30,7 @@ public sealed class CargoHubDbContext(
     // DbSet properties provide database access for each domain entity
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
     public DbSet<BlockageNotification> BlockageNotifications => Set<BlockageNotification>();
+    public DbSet<BlockageEmailSettings> BlockageEmailSettings => Set<BlockageEmailSettings>();
     public DbSet<Location> Locations => Set<Location>();
     public DbSet<Item> Items => Set<Item>();
     public DbSet<Client> Clients => Set<Client>();
@@ -150,9 +151,21 @@ public sealed class CargoHubDbContext(
         model.Entity<BlockageNotification>()
             .Property(x => x.LastEmailError)
             .HasMaxLength(2000);
+
+        model.Entity<BlockageNotification>()
+            .Property(x => x.EmailClaimToken)
+            .IsRequired(false);
         model.Entity<Warehouse>()
             .Property(w => w.BlockageCheckIntervalMinutes)
             .HasDefaultValue(15);
+        model.Entity<BlockageEmailSettings>()
+            .ToTable("blockage_email_settings");
+
+        model.Entity<BlockageEmailSettings>()
+            .Property(x => x.FloorManagerEmail)
+            .HasColumnName("floor_manager_email")
+            .HasColumnType("text")
+            .IsRequired(false);
         model.Entity<Location>().ToTable("location");
         model.Entity<Supplier>().ToTable("supplier");
         model.Entity<ItemLine>().ToTable("item_line");

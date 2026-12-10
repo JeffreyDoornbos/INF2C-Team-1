@@ -14,21 +14,22 @@ public sealed class BlockageDetectionTests(PostgresFixture fixture)
 {
     private sealed class RecordingEmailService : IEmailService
     {
-        public List<(string Recipient, string Subject, string Text)> SentEmails { get; } = [];
+        public List<(string Recipient, string Subject, string Text, string IdempotencyKey)> SentEmails { get; } = [];
 
         public Task SendAsync(
             string recipient,
             string subject,
             string text,
+            string idempotencyKey,
             CancellationToken cancellationToken)
         {
-            SentEmails.Add((recipient, subject, text));
+            SentEmails.Add((recipient, subject, text, idempotencyKey));
             return Task.CompletedTask;
         }
     }
 
     [Fact]
-    public async Task CheckWarehouse_OldBlockages_AreRegisteredOnlyOnce()
+    public async Task CheckWarehouse_OldBlockages_AreRegisteredOnlyOnce_WithoutSendingEmails()
     {
         var oldTime = DateTimeOffset.UtcNow.AddMinutes(-20);
 
@@ -113,25 +114,166 @@ public sealed class BlockageDetectionTests(PostgresFixture fixture)
 
             Assert.All(notifications, notification =>
             {
-                Assert.NotNull(notification.EmailSentAt);
-                Assert.Equal(1, notification.EmailAttempts);
+                Assert.Null(notification.EmailSentAt);
+                Assert.Equal(0, notification.EmailAttempts);
                 Assert.Null(notification.LastEmailError);
+                Assert.Null(notification.EmailClaimToken);
+                Assert.Null(notification.EmailClaimedAt);
             });
         }
 
-        Assert.Equal(3, emailService.SentEmails.Count);
-        Assert.All(emailService.SentEmails, email =>
-        {
-            Assert.Equal("root-ci@example.invalid", email.Recipient);
-            Assert.Contains("Updated at:", email.Text);
-        });
+        Assert.Empty(emailService.SentEmails);
+    }
 
-        Assert.Contains(emailService.SentEmails,
-            email => email.Text.Contains("Type: order"));
-        Assert.Contains(emailService.SentEmails,
-            email => email.Text.Contains("Type: shipment"));
-        Assert.Contains(emailService.SentEmails,
-            email => email.Text.Contains("Type: transfer"));
+    [Fact]
+    public async Task CheckWarehouse_BlockageThresholdReachedAfterEmailEnabled_SendsEmail()
+    {
+        bool hadPreviousSettings = false;
+        bool previousEnabled = false;
+        DateTimeOffset? previousEnabledAt = null;
+        string? previousFloorManagerEmail = null;
+
+        const string floorManagerEmail = "floor-manager-ci@example.invalid";
+
+        var enabledAt = DateTimeOffset.UtcNow.AddMinutes(-1);
+
+        try
+        {
+            int thresholdMinutes;
+
+            await using (var db = fixture.CreateContext())
+            {
+                var warehouse = await db.Warehouses
+                    .SingleAsync(x => x.Id == 1);
+
+                thresholdMinutes = warehouse.OrderBlockageThresholdMinutes;
+
+                Assert.True(thresholdMinutes > 0);
+
+                var settings = await db.BlockageEmailSettings
+                    .SingleOrDefaultAsync(x => x.Id == 1);
+
+                hadPreviousSettings = settings is not null;
+
+                if (settings is null)
+                {
+                    settings = new BlockageEmailSettings { Id = 1 };
+                    db.BlockageEmailSettings.Add(settings);
+                }
+                else
+                {
+                    previousEnabled = settings.Enabled;
+                    previousEnabledAt = settings.EnabledAt;
+                    previousFloorManagerEmail = settings.FloorManagerEmail;
+                }
+
+                settings.Enabled = true;
+                settings.EnabledAt = enabledAt;
+                settings.FloorManagerEmail = floorManagerEmail;
+
+                db.Clients.Add(new Client
+                {
+                    Id = 704,
+                    Name = "Post-enable blockage test client"
+                });
+
+                // De orderstatus verandert vóór het inschakelmoment.
+                // De blokkadedrempel wordt echter pas ná het inschakelmoment bereikt.
+                var statusChangedAt = enabledAt
+                    .AddMinutes(-thresholdMinutes)
+                    .AddSeconds(1);
+
+                db.Orders.Add(new Order
+                {
+                    Id = 704,
+                    ClientId = 704,
+                    ShipToClientId = 704,
+                    BillToClientId = 704,
+                    WarehouseId = 1,
+                    Reference = "BLOCK-ORDER-704",
+                    OrderStatus = "Pending",
+                    StatusChangedAt = statusChangedAt,
+                    OrderDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                    RequestDate = DateOnly.FromDateTime(DateTime.UtcNow)
+                });
+
+                await db.SaveChangesAsync();
+            }
+
+            var emailService = new RecordingEmailService();
+
+            await using (var db = fixture.CreateContext())
+            {
+                var service = new BlockageDetectionService(
+                    db,
+                    emailService,
+                    NullLogger<BlockageDetectionService>.Instance);
+
+                await service.CheckWarehouseAsync(1, CancellationToken.None);
+            }
+
+            await using (var verification = fixture.CreateContext())
+            {
+                var notification = await verification.BlockageNotifications
+                    .AsNoTracking()
+                    .SingleAsync(x =>
+                        x.ProcessType == "Order" &&
+                        x.ProcessId == 704);
+
+                Assert.NotNull(notification.EmailSentAt);
+                Assert.Equal(1, notification.EmailAttempts);
+                Assert.Null(notification.LastEmailError);
+                Assert.Null(notification.EmailClaimToken);
+                Assert.Null(notification.EmailClaimedAt);
+            }
+
+            Assert.Single(emailService.SentEmails);
+
+            var sentEmail = emailService.SentEmails.Single();
+
+            Assert.Equal(floorManagerEmail, sentEmail.Recipient);
+            Assert.Contains("Type: order", sentEmail.Text);
+            Assert.Contains("ID: 704", sentEmail.Text);
+            Assert.Contains("Updated at:", sentEmail.Text);
+
+            Assert.Equal(
+                "blockage-notification/" + await GetNotificationIdAsync(704),
+                sentEmail.IdempotencyKey);
+        }
+        finally
+        {
+            // Herstel de oorspronkelijke instellingen, ook als de test faalt.
+            await using var cleanup = fixture.CreateContext();
+
+            var settings = await cleanup.BlockageEmailSettings
+                .SingleOrDefaultAsync(x => x.Id == 1);
+
+            if (settings is not null)
+            {
+                if (hadPreviousSettings)
+                {
+                    settings.Enabled = previousEnabled;
+                    settings.EnabledAt = previousEnabledAt;
+                    settings.FloorManagerEmail = previousFloorManagerEmail;
+                }
+                else
+                {
+                    cleanup.BlockageEmailSettings.Remove(settings);
+                }
+
+                await cleanup.SaveChangesAsync();
+            }
+        }
+    }
+
+    private async Task<int> GetNotificationIdAsync(int processId)
+    {
+        await using var db = fixture.CreateContext();
+
+        return await db.BlockageNotifications
+            .Where(x => x.ProcessType == "Order" && x.ProcessId == processId)
+            .Select(x => x.Id)
+            .SingleAsync();
     }
 
     [Fact]

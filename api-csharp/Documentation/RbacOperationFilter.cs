@@ -6,7 +6,9 @@ using System.Text.Json.Nodes;
 
 namespace CargoHub.Api.Documentation;
 
-/// <summary>Voegt na de bestaande voorbeeldfilters authenticatie, rechten en 401/403 aan Swagger toe.</summary>
+/// <summary>
+/// Voegt na de bestaande voorbeeldfilters authenticatie, rechten en 401/403 aan Swagger toe.
+/// </summary>
 public sealed class RbacOperationFilter : IOperationFilter
 {
     public void Apply(OpenApiOperation operation, OperationFilterContext context)
@@ -15,10 +17,10 @@ public sealed class RbacOperationFilter : IOperationFilter
         var resource = path.Split('/').ElementAtOrDefault(2) ?? "";
         var management = AccessRules.ManagementResources.Contains(resource);
 
-        // FR-7: alleen root mag blokkade-instellingen wijzigen.
-        var blockageSettings = path.Contains(
-            "/blockage-settings",
-            StringComparison.OrdinalIgnoreCase);
+        // FR-7: alleen root mag blokkade-instellingen beheren.
+        var blockageSettings =
+            path.Contains("/blockage-settings", StringComparison.OrdinalIgnoreCase)
+            || path.Contains("/blockage-email-settings", StringComparison.OrdinalIgnoreCase);
 
         var accessDescription = blockageSettings
             ? "uitsluitend root"

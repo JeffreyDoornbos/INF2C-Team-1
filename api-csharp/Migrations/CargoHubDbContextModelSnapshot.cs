@@ -134,6 +134,32 @@ namespace CargoHub.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CargoHub.Api.Domain.BlockageEmailSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<DateTimeOffset?>("EnabledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enabled_at");
+
+                    b.Property<string>("FloorManagerEmail")
+                        .HasColumnType("text")
+                        .HasColumnName("floor_manager_email");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("blockage_email_settings", (string)null);
+                });
+
             modelBuilder.Entity("CargoHub.Api.Domain.BlockageNotification", b =>
                 {
                     b.Property<int>("Id")
@@ -146,6 +172,14 @@ namespace CargoHub.Api.Migrations
                     b.Property<int>("EmailAttempts")
                         .HasColumnType("integer")
                         .HasColumnName("email_attempts");
+
+                    b.Property<Guid?>("EmailClaimToken")
+                        .HasColumnType("uuid")
+                        .HasColumnName("email_claim_token");
+
+                    b.Property<DateTimeOffset?>("EmailClaimedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("email_claimed_at");
 
                     b.Property<DateTimeOffset?>("EmailSentAt")
                         .HasColumnType("timestamp with time zone")
