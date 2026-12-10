@@ -8,11 +8,15 @@ namespace CargoHub.Api.Services;
 public sealed class BlockageDetectionService(
     CargoHubDbContext db,
     IEmailService emailService,
-    ILogger<BlockageDetectionService> logger)
+    ILogger<BlockageDetectionService> logger,
+    TimeProvider? timeProvider = null)
 {
     // Een vast claimvenster. Dit is langer dan de standaard
     // HttpClient-time-out van 100 seconden.
     private static readonly TimeSpan ClaimDuration = TimeSpan.FromMinutes(3);
+
+    private DateTimeOffset UtcNow =>
+        (timeProvider ?? TimeProvider.System).GetUtcNow();
 
     public async Task CheckWarehouseAsync(
         int warehouseId,
@@ -27,7 +31,7 @@ public sealed class BlockageDetectionService(
         if (warehouse is null)
             return;
 
-        var now = DateTimeOffset.UtcNow;
+        var now = UtcNow;
 
         var orderThreshold = now.AddMinutes(
             -warehouse.OrderBlockageThresholdMinutes);
@@ -137,7 +141,7 @@ public sealed class BlockageDetectionService(
                 (warehouse_id, process_type, process_id, status_changed_at, notified_at)
             VALUES
                 ({warehouseId}, {processType}, {processId},
-                 {statusChangedAt}, {DateTimeOffset.UtcNow})
+                 {statusChangedAt}, {UtcNow})
             ON CONFLICT (process_type, process_id, status_changed_at)
             DO NOTHING
             """,
@@ -172,7 +176,7 @@ public sealed class BlockageDetectionService(
 
         // Claim de notificatie atomisch.
         var claimToken = Guid.NewGuid();
-        var claimTime = DateTimeOffset.UtcNow;
+        var claimTime = UtcNow;
         var claimExpiredBefore = claimTime.Subtract(ClaimDuration);
 
         var claimedRows = await db.Database.ExecuteSqlInterpolatedAsync(
@@ -254,7 +258,7 @@ public sealed class BlockageDetectionService(
                 $"""
                 UPDATE blockage_notification
                 SET
-                    email_sent_at = {DateTimeOffset.UtcNow},
+                    email_sent_at = {UtcNow},
                     last_email_error = NULL,
                     email_claim_token = NULL,
                     email_claimed_at = NULL

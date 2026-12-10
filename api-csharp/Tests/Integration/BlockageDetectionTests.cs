@@ -28,6 +28,11 @@ public sealed class BlockageDetectionTests(PostgresFixture fixture)
         }
     }
 
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
     [Fact]
     public async Task CheckWarehouse_OldBlockages_AreRegisteredOnlyOnce_WithoutSendingEmails()
     {
@@ -126,7 +131,7 @@ public sealed class BlockageDetectionTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task CheckWarehouse_BlockageThresholdReachedAfterEmailEnabled_SendsEmail()
+    public async Task CheckWarehouse_BlockageThresholdReachedAfterEmailEnabled_SendsEmailOnlyOnce()
     {
         bool hadPreviousSettings = false;
         bool previousEnabled = false;
@@ -209,6 +214,8 @@ public sealed class BlockageDetectionTests(PostgresFixture fixture)
                     emailService,
                     NullLogger<BlockageDetectionService>.Instance);
 
+                // Twee detectieruns mogen maar één e-mail versturen.
+                await service.CheckWarehouseAsync(1, CancellationToken.None);
                 await service.CheckWarehouseAsync(1, CancellationToken.None);
             }
 
@@ -264,6 +271,208 @@ public sealed class BlockageDetectionTests(PostgresFixture fixture)
                 await cleanup.SaveChangesAsync();
             }
         }
+    }
+
+    [Fact]
+    public async Task CheckWarehouse_UsesStrictThresholdRule_UnderAtAndOverBoundary()
+    {
+        var fixedNow = new DateTimeOffset(
+            2026, 12, 10, 12, 0, 0, TimeSpan.Zero);
+
+        var timeProvider = new FixedTimeProvider(fixedNow);
+
+        int thresholdMinutes;
+
+        await using (var db = fixture.CreateContext())
+        {
+            var warehouse = await db.Warehouses
+                .SingleAsync(x => x.Id == 1);
+
+            thresholdMinutes = warehouse.OrderBlockageThresholdMinutes;
+
+            Assert.True(thresholdMinutes > 0);
+
+            db.Clients.AddRange(
+                new Client { Id = 705, Name = "Under threshold client" },
+                new Client { Id = 706, Name = "At threshold client" },
+                new Client { Id = 707, Name = "Over threshold client" });
+
+            db.Orders.AddRange(
+                new Order
+                {
+                    Id = 705,
+                    ClientId = 705,
+                    ShipToClientId = 705,
+                    BillToClientId = 705,
+                    WarehouseId = 1,
+                    Reference = "BLOCK-ORDER-705",
+                    OrderStatus = "Pending",
+                    StatusChangedAt = fixedNow
+                        .AddMinutes(-thresholdMinutes)
+                        .AddSeconds(1),
+                    OrderDate = new DateOnly(2026, 12, 10),
+                    RequestDate = new DateOnly(2026, 12, 10)
+                },
+                new Order
+                {
+                    Id = 706,
+                    ClientId = 706,
+                    ShipToClientId = 706,
+                    BillToClientId = 706,
+                    WarehouseId = 1,
+                    Reference = "BLOCK-ORDER-706",
+                    OrderStatus = "Pending",
+                    StatusChangedAt = fixedNow.AddMinutes(-thresholdMinutes),
+                    OrderDate = new DateOnly(2026, 12, 10),
+                    RequestDate = new DateOnly(2026, 12, 10)
+                },
+                new Order
+                {
+                    Id = 707,
+                    ClientId = 707,
+                    ShipToClientId = 707,
+                    BillToClientId = 707,
+                    WarehouseId = 1,
+                    Reference = "BLOCK-ORDER-707",
+                    OrderStatus = "Pending",
+                    StatusChangedAt = fixedNow
+                        .AddMinutes(-thresholdMinutes)
+                        .AddSeconds(-1),
+                    OrderDate = new DateOnly(2026, 12, 10),
+                    RequestDate = new DateOnly(2026, 12, 10)
+                });
+
+            await db.SaveChangesAsync();
+        }
+
+        var emailService = new RecordingEmailService();
+
+        await using (var db = fixture.CreateContext())
+        {
+            var service = new BlockageDetectionService(
+                db,
+                emailService,
+                NullLogger<BlockageDetectionService>.Instance,
+                timeProvider);
+
+            await service.CheckWarehouseAsync(1, CancellationToken.None);
+        }
+
+        await using (var verification = fixture.CreateContext())
+        {
+            Assert.False(await verification.BlockageNotifications
+                .AnyAsync(x => x.ProcessType == "Order" && x.ProcessId == 705));
+
+            Assert.False(await verification.BlockageNotifications
+                .AnyAsync(x => x.ProcessType == "Order" && x.ProcessId == 706));
+
+            Assert.True(await verification.BlockageNotifications
+                .AnyAsync(x => x.ProcessType == "Order" && x.ProcessId == 707));
+        }
+
+        Assert.Empty(emailService.SentEmails);
+    }
+
+    [Fact]
+    public async Task CheckWarehouse_DetectsBlockagesIndependentlyAcrossWarehouses()
+    {
+        int thresholdMinutes;
+
+        await using (var db = fixture.CreateContext())
+        {
+            var firstWarehouse = await db.Warehouses
+                .SingleAsync(x => x.Id == 1);
+
+            thresholdMinutes = firstWarehouse.OrderBlockageThresholdMinutes;
+
+            Assert.True(thresholdMinutes > 0);
+
+            db.Warehouses.Add(new Warehouse
+            {
+                Id = 2,
+                Code = "CI-WH-2",
+                Name = "Second CI warehouse",
+                OrderBlockageThresholdMinutes = thresholdMinutes
+            });
+
+            db.Clients.AddRange(
+                new Client { Id = 708, Name = "Warehouse one client" },
+                new Client { Id = 709, Name = "Warehouse two client" });
+
+            var oldTime = DateTimeOffset.UtcNow
+                .AddMinutes(-(thresholdMinutes + 10));
+
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+            db.Orders.AddRange(
+                new Order
+                {
+                    Id = 708,
+                    ClientId = 708,
+                    ShipToClientId = 708,
+                    BillToClientId = 708,
+                    WarehouseId = 1,
+                    Reference = "BLOCK-ORDER-708",
+                    OrderStatus = "Pending",
+                    StatusChangedAt = oldTime,
+                    OrderDate = today,
+                    RequestDate = today
+                },
+                new Order
+                {
+                    Id = 709,
+                    ClientId = 709,
+                    ShipToClientId = 709,
+                    BillToClientId = 709,
+                    WarehouseId = 2,
+                    Reference = "BLOCK-ORDER-709",
+                    OrderStatus = "Pending",
+                    StatusChangedAt = oldTime,
+                    OrderDate = today,
+                    RequestDate = today
+                });
+
+            await db.SaveChangesAsync();
+        }
+
+        var emailService = new RecordingEmailService();
+
+        await using (var db = fixture.CreateContext())
+        {
+            var service = new BlockageDetectionService(
+                db,
+                emailService,
+                NullLogger<BlockageDetectionService>.Instance);
+
+            await service.CheckWarehouseAsync(1, CancellationToken.None);
+            await service.CheckWarehouseAsync(2, CancellationToken.None);
+        }
+
+        await using (var verification = fixture.CreateContext())
+        {
+            var notifications = await verification.BlockageNotifications
+                .AsNoTracking()
+                .Where(x => x.ProcessId == 708 || x.ProcessId == 709)
+                .OrderBy(x => x.WarehouseId)
+                .ToListAsync();
+
+            Assert.Equal(2, notifications.Count);
+
+            Assert.Collection(
+                notifications,
+                first =>
+                {
+                    Assert.Equal(1, first.WarehouseId);
+                    Assert.Equal(708, first.ProcessId);
+                },
+                second =>
+                {
+                    Assert.Equal(2, second.WarehouseId);
+                    Assert.Equal(709, second.ProcessId);
+                });
+        }
+
+        Assert.Empty(emailService.SentEmails);
     }
 
     private async Task<int> GetNotificationIdAsync(int processId)
