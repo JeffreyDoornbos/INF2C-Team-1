@@ -10,7 +10,7 @@ public static class AccessRules
     public static readonly string[] Roles = [Root, Admin, User];
     public static readonly string[] Methods = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
     public static readonly string[] BusinessResources = ["warehouses", "locations", "items", "inventories",
-        "clients", "suppliers", "orders", "shipments", "transfers", "item_groups", "item_lines", "item_types"];
+        "clients", "suppliers", "orders", "shipments", "transfers", "item_groups", "item_lines", "item_types", "blockages"];
     public static readonly string[] ManagementResources = ["accounts", "api_keys"];
     public const string BlockageEmailSettings = "blockage-email-settings";
 
