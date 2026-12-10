@@ -7,6 +7,7 @@ public sealed class Transfer
     public int FromLocationId { get; set; }
     public int ToLocationId { get; set; }
     public string TransferStatus { get; set; } = "Scheduled";
+    public DateTimeOffset StatusChangedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }

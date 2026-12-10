@@ -128,7 +128,7 @@ public sealed class OrderService(CargoHubDbContext context)
     {
         await using var tx = await context.Database.BeginTransactionAsync(ct);
         var now = DateTimeOffset.UtcNow;
-        var order = new Order { Id = request.Id, CreatedAt = now, UpdatedAt = now };
+        var order = new Order{Id = request.Id, CreatedAt = now, UpdatedAt = now, StatusChangedAt = now};
         ApplyFields(order, request);
         context.Orders.Add(order);
         await context.SaveChangesAsync(ct);
@@ -137,21 +137,26 @@ public sealed class OrderService(CargoHubDbContext context)
         await tx.CommitAsync(ct);
     }
 
+
     public async Task UpdateOrderAsync(int id, OrderWriteRequest request, CancellationToken ct = default)
     {
         await using var tx = await context.Database.BeginTransactionAsync(ct);
         var order = await context.Orders.FirstOrDefaultAsync(o => o.Id == id, ct);
         if (order is not null)
         {
+            if (order.OrderStatus != request.OrderStatus)
+                order.StatusChangedAt = DateTimeOffset.UtcNow;
+
             ApplyFields(order, request);
             order.UpdatedAt = DateTimeOffset.UtcNow;
             await context.SaveChangesAsync(ct);
         }
-        //Python invokes update_items_in_order even for unknown order ids.
+        // Python invokes update_items_in_order even for unknown order ids.
         if (request.Items is not null)
             await ReplaceItemsCoreAsync(id, request.Items, ct);
         await tx.CommitAsync(ct);
     }
+
 
     public async Task ReplaceItemsAsync(int id, IReadOnlyList<OrderItemWriteRequest> items, CancellationToken ct = default)
     {

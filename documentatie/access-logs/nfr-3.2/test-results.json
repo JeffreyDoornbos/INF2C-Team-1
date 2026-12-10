@@ -1,0 +1,132 @@
+{
+  "checked_on": "2026-12-06",
+  "framework": "xUnit 2.9.3 / VSTest 17.14.1",
+  "runtime": ".NET 10.0.12; SDK 10.0.401; macOS arm64",
+  "source_trx_sha256": "39b39331759e7f74a19eaa513d1ed042614d94ba6a0c221047f20b782296905e",
+  "metadata_note": "Extracted results; machine names and local paths excluded. Durations are test execution times, not an API performance benchmark.",
+  "total": 24,
+  "passed": 24,
+  "failed": 0,
+  "tests": [
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.Abort_IsRecordedWithNullOrAlreadySentStatus(sendHeaders: False)",
+      "outcome": "Passed",
+      "duration_ms": 154.277
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.Abort_IsRecordedWithNullOrAlreadySentStatus(sendHeaders: True)",
+      "outcome": "Passed",
+      "duration_ms": 116.371
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.ExceptionAfterHeaders_IsAbortedWithActual200",
+      "outcome": "Passed",
+      "duration_ms": 185.803
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.ExcludedPaths_AreNotRecorded_AndUnsupportedVersionIsRecorded",
+      "outcome": "Passed",
+      "duration_ms": 118.819
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.HttpStatus_IsRecordedOnceWithUnknownIdentity(status: 200, eventName: \"request_completed\")",
+      "outcome": "Passed",
+      "duration_ms": 141.384
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.HttpStatus_IsRecordedOnceWithUnknownIdentity(status: 201, eventName: \"request_completed\")",
+      "outcome": "Passed",
+      "duration_ms": 212.368
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.HttpStatus_IsRecordedOnceWithUnknownIdentity(status: 400, eventName: \"request_completed\")",
+      "outcome": "Passed",
+      "duration_ms": 110.281
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.HttpStatus_IsRecordedOnceWithUnknownIdentity(status: 401, eventName: \"authentication_failed\")",
+      "outcome": "Passed",
+      "duration_ms": 99.593
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.HttpStatus_IsRecordedOnceWithUnknownIdentity(status: 403, eventName: \"authorization_denied\")",
+      "outcome": "Passed",
+      "duration_ms": 170.217
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.HttpStatus_IsRecordedOnceWithUnknownIdentity(status: 409, eventName: \"request_completed\")",
+      "outcome": "Passed",
+      "duration_ms": 171.25
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.HttpStatus_IsRecordedOnceWithUnknownIdentity(status: 429, eventName: \"request_completed\")",
+      "outcome": "Passed",
+      "duration_ms": 109.536
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.HttpStatus_IsRecordedOnceWithUnknownIdentity(status: 503, eventName: \"request_failed\")",
+      "outcome": "Passed",
+      "duration_ms": 128.453
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.IncompleteTail_IsNotSilentlyJoinedOrOverwritten",
+      "outcome": "Passed",
+      "duration_ms": 117.661
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.InternalReentry_DoesNotDuplicateRecord",
+      "outcome": "Passed",
+      "duration_ms": 115.578
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.ParallelRequests_CreateCompleteUniqueJsonLines",
+      "outcome": "Passed",
+      "duration_ms": 1152.315
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.RealClientDisconnect_IsRecordedEvenWhenTheHandlerIsCancelled(sendHeaders: False)",
+      "outcome": "Passed",
+      "duration_ms": 147.902
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.RealClientDisconnect_IsRecordedEvenWhenTheHandlerIsCancelled(sendHeaders: True)",
+      "outcome": "Passed",
+      "duration_ms": 337.928
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.Rotation_UsesUtcEndDate_AndRestartAppendsWithoutLoss",
+      "outcome": "Passed",
+      "duration_ms": 243.7
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.SecretsInHeadersQueryBodyAndUnmatchedPath_AreNotWritten",
+      "outcome": "Passed",
+      "duration_ms": 197.04
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.UnauthenticatedClaims_AreNotTrusted",
+      "outcome": "Passed",
+      "duration_ms": 105.692
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.UnhandledException_RecordsActual500WithoutExceptionText",
+      "outcome": "Passed",
+      "duration_ms": 107.861
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.UnsupportedMethod_Is405WithUnknownEndpoint",
+      "outcome": "Passed",
+      "duration_ms": 192.96
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.UnwritableStorage_AlertsWithoutChangingResponse_AndRecovers",
+      "outcome": "Passed",
+      "duration_ms": 128.344
+    },
+    {
+      "test": "CargoHub.AccessLog.Tests.AccessLogTests.VerifiedIdentity_UsesInternalIdAndSortedUniqueRoles",
+      "outcome": "Passed",
+      "duration_ms": 135.256
+    }
+  ]
+}

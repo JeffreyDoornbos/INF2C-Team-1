@@ -1,3 +1,5 @@
+using CargoHub.Api.Auditing;
+using CargoHub.Api.AccessLogging;
 using System.Text.Json;
 using CargoHub.Api.Data;
 using CargoHub.Api.Services;
@@ -35,6 +37,10 @@ if (piiCommands.Length == 1)
     return;
 }
 
+
+// All built-in logging providers are replaced: free-text diagnostics can contain secrets.
+builder.Logging.ClearProviders();
+builder.Logging.AddProvider(new PrivacyConsoleLoggerProvider(Console.Out));
 var apiVersion = builder.Configuration["Api:Version"] ?? "v1";
 if (!System.Text.RegularExpressions.Regex.IsMatch(apiVersion, @"^v[1-9][0-9]*$")){
     throw new InvalidOperationException("Api:Version must be v1, v2, ...");}
@@ -70,6 +76,8 @@ builder.Services.AddScoped<ShipmentItemStore>();
 builder.Services.AddScoped<ShipmentService>();
 builder.Services.AddScoped<TransferItemStore>();
 builder.Services.AddScoped<TransferService>();
+builder.Services.AddScoped<BlockageDetectionService>();
+builder.Services.AddHttpClient<IEmailService, ResendEmailService>();
 builder.Services.AddScoped<AccountManagementService>();
 builder.Services.AddAuthentication(ApiKeyAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthenticationHandler.SchemeName, _ => { });
@@ -118,9 +126,24 @@ builder.Services.AddSwaggerGen(options =>
     options.OperationFilter<RbacOperationFilter>();
 });
 
+builder.Services.AddOptions<AccessLogOptions>()
+    .Bind(builder.Configuration.GetSection(AccessLogOptions.Section))
+    .Validate(options => !string.IsNullOrWhiteSpace(options.Directory), "AccessLog:Directory is required.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+builder.Services.AddHostedService<BlockageDetectionWorker>();
+builder.Services.AddSingleton<DailyAccessLogWriter>();
+builder.Services.AddOptions<AuditOptions>()
+    .Bind(builder.Configuration.GetSection("Audit"))
+    .Validate(o => o.AdditionalDirectories is { Length: <= 8 }
+        && o.AdditionalDirectories.All(p => !string.IsNullOrWhiteSpace(p)), "Configure at most eight non-empty audit peer directories.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<AuditLogReader>();
+
 var app = builder.Build();
 // NFR-5: Validate database protection before starting the API.
 await PiiStartupValidator.ValidateAsync(app.Configuration);
+
 
 if (args.Contains("--bootstrap-root", StringComparer.Ordinal))
 {
@@ -131,7 +154,15 @@ if (args.Contains("--bootstrap-root", StringComparer.Ordinal))
     return;
 }
 
+
+// Routing selects the safe template; access logging observes final server completion.
+// Future authentication/authorization must run after this middleware to include denied requests.
+app.UseRouting();
+app.UseMiddleware<AccessLogMiddleware>();
+
+
 // Enable locally by default.
+
 if (app.Configuration.GetValue<bool?>("Swagger:Enabled") ?? app.Environment.IsDevelopment())
 {
     app.UseSwagger(options => options.RouteTemplate = $"{swaggerPrefix}/{{documentName}}/swagger.json");

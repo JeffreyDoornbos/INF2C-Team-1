@@ -35,7 +35,7 @@ public sealed class TransferService(CargoHubDbContext db, TransferItemStore line
         var now = DateTimeOffset.UtcNow;
         var transfer = new Transfer { Id = request.Id, Reference = request.Reference,
             FromLocationId = request.FromLocationId, ToLocationId = request.ToLocationId,
-            TransferStatus = "Scheduled", CreatedAt = now, UpdatedAt = now };
+            TransferStatus = "Scheduled", CreatedAt = now, UpdatedAt = now, StatusChangedAt = now };
         db.Transfers.Add(transfer);
         await db.SaveChangesAsync(ct);
         await lines.SetItemsForTransferAsync(transfer.Id, request.Items!, ct);
@@ -117,6 +117,7 @@ public sealed class TransferService(CargoHubDbContext db, TransferItemStore line
             }
         }
         transfer.TransferStatus = "Processed";
+        transfer.StatusChangedAt = now;
         transfer.UpdatedAt = now;
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
