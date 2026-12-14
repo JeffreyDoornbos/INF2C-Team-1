@@ -107,14 +107,16 @@ public class ItemsControllerTests
         Assert.Equal(new[] { 3 }, items.Select(item => item.Id));
     }
 
-    // Verify that a page number below 1 returns a bad request.
-    [Fact]
-    public async Task GetItems_InvalidPage_ReturnsBadRequest()
+    // Verify that page numbers outside the allowed range return a bad request.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1_000_001)]
+    public async Task GetItems_InvalidPage_ReturnsBadRequest(int page)
     {
         await using var db = CreateDatabase();
         var controller = new ItemsController(db);
 
-        var result = await controller.GetItems(null, null, null, null, page: 0);
+        var result = await controller.GetItems(null, null, null, null, page: page);
 
         Assert.IsType<BadRequestObjectResult>(result.Result);
     }
@@ -204,6 +206,109 @@ public class ItemsControllerTests
         Assert.Empty(items);
     }
 
+    // Verify that items are returned in ascending order by ID.
+    [Fact]
+    public async Task GetItems_SortAscending_ReturnsItemsInAscendingOrder()
+    {
+        await using var db = CreateDatabase();
+        db.Items.AddRange(NewItem(3), NewItem(1), NewItem(2));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+
+        var result = await controller.GetItems(
+            null, null, null, null, sort: "asc", sortBy: "id");
+
+        var okResult = Assert.IsType<OkObjectResult>(result.Result);
+        var items = Assert.IsAssignableFrom<IEnumerable<Item>>(okResult.Value);
+
+        Assert.Equal(new[] { 1, 2, 3 }, items.Select(item => item.Id));
+    }
+
+    // Verify that items are returned in descending order by ID.
+    [Fact]
+    public async Task GetItems_SortDescending_ReturnsItemsInDescendingOrder()
+    {
+        await using var db = CreateDatabase();
+        db.Items.AddRange(NewItem(1), NewItem(2), NewItem(3));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+
+        var result = await controller.GetItems(
+            null, null, null, null, sort: "desc", sortBy: "id");
+
+        var okResult = Assert.IsType<OkObjectResult>(result.Result);
+        var items = Assert.IsAssignableFrom<IEnumerable<Item>>(okResult.Value);
+
+        Assert.Equal(new[] { 3, 2, 1 }, items.Select(item => item.Id));
+    }
+
+    // Verify that an unsupported sort direction returns a bad request.
+    [Theory]
+    [InlineData("random")]
+    [InlineData("ascending")]
+    public async Task GetItems_InvalidSortDirection_ReturnsBadRequest(string sort)
+    {
+        await using var db = CreateDatabase();
+        var controller = new ItemsController(db);
+
+        var result = await controller.GetItems(
+            null, null, null, null, sort: sort);
+
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+    }
+
+    // Verify that a sort field outside the whitelist returns a bad request.
+    [Fact]
+    public async Task GetItems_InvalidSortField_ReturnsBadRequest()
+    {
+        await using var db = CreateDatabase();
+        var controller = new ItemsController(db);
+
+        var result = await controller.GetItems(
+            null, null, null, null, sortBy: "supplierId");
+
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+    }
+
+    // Verify that date filtering, descending sorting and pagination work together.
+    [Fact]
+    public async Task GetItems_CombinedFiltersAndSorting_ReturnsCorrectPage()
+    {
+        await using var db = CreateDatabase();
+
+        var first = NewItem(1);
+        first.UpdatedAt = new DateTimeOffset(2026, 1, 5, 0, 0, 0, TimeSpan.Zero);
+
+        var second = NewItem(2);
+        second.UpdatedAt = new DateTimeOffset(2026, 1, 10, 0, 0, 0, TimeSpan.Zero);
+
+        var third = NewItem(3);
+        third.UpdatedAt = new DateTimeOffset(2026, 1, 15, 0, 0, 0, TimeSpan.Zero);
+
+        var fourth = NewItem(4);
+        fourth.UpdatedAt = new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero);
+
+        db.Items.AddRange(first, second, third, fourth);
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+
+        var result = await controller.GetItems(
+            null, null, null, null,
+            page: 2,
+            size: 1,
+            from: new DateOnly(2026, 1, 1),
+            to: new DateOnly(2026, 1, 31),
+            sort: "desc",
+            sortBy: "updatedAt");
+
+        var okResult = Assert.IsType<OkObjectResult>(result.Result);
+        var items = Assert.IsAssignableFrom<IEnumerable<Item>>(okResult.Value);
+
+        Assert.Equal(new[] { 2 }, items.Select(item => item.Id));
+    }
 
     // Tests if items can be filtered by item line.
     [Fact]

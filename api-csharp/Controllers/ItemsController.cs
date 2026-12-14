@@ -28,13 +28,15 @@ public class ItemsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int size = 20,
         [FromQuery] DateOnly? from = null,
-        [FromQuery] DateOnly? to = null)
+        [FromQuery] DateOnly? to = null,
+        [FromQuery] string sort = "asc",
+        [FromQuery] string sortBy = "id") 
         
     {
-        // Validate pagination parameters.
-        if (page < 1)
+        // Validate that the page number is within the allowed range.
+        if (page < 1 || page > 1_000_000)
         {
-            return BadRequest("The page parameter must be at least 1.");
+            return BadRequest("The page parameter must be between 1 and 1000000.");
         }
 
         if (size < 1 || size > 100)
@@ -46,6 +48,21 @@ public class ItemsController : ControllerBase
         if (from.HasValue && to.HasValue && from.Value > to.Value)
         {
             return BadRequest("The from date cannot be later than the to date.");
+        }
+
+        // Validate the sort direction.
+        if (!string.Equals(sort, "asc", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(sort, "desc", StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest("Sort must be either 'asc' or 'desc'.");
+        }
+
+        // Validate the sort field against the allowed fields.
+        var allowedSortFields = new[] { "id", "code", "createdAt", "updatedAt" };
+
+        if (!allowedSortFields.Contains(sortBy, StringComparer.OrdinalIgnoreCase))
+        {
+            return BadRequest("Invalid sort field. Allowed fields are: id, code, createdAt, updatedAt.");
         }
 
         var query = _context.Items.AsNoTracking().AsQueryable();
@@ -88,8 +105,32 @@ public class ItemsController : ControllerBase
             query = query.Where(item => item.SupplierId == supplierId.Value);
         }
 
-        // Use a stable order so items do not move unpredictably between pages.
-        query = query.OrderBy(item => item.Id);
+        // Determine the sort direction.
+        var descending = string.Equals(
+            sort, "desc", StringComparison.OrdinalIgnoreCase);
+
+        // Apply sorting using only the fields allowed by the whitelist.
+        // Use the item ID as a secondary sort to keep pagination stable.
+        query = sortBy.ToLowerInvariant() switch
+        {
+            "id" => descending
+                ? query.OrderByDescending(item => item.Id)
+                : query.OrderBy(item => item.Id),
+
+            "code" => descending
+                ? query.OrderByDescending(item => item.Code).ThenBy(item => item.Id)
+                : query.OrderBy(item => item.Code).ThenBy(item => item.Id),
+
+            "createdat" => descending
+                ? query.OrderByDescending(item => item.CreatedAt).ThenBy(item => item.Id)
+                : query.OrderBy(item => item.CreatedAt).ThenBy(item => item.Id),
+
+            "updatedat" => descending
+                ? query.OrderByDescending(item => item.UpdatedAt).ThenBy(item => item.Id)
+                : query.OrderBy(item => item.UpdatedAt).ThenBy(item => item.Id),
+
+            _ => query.OrderBy(item => item.Id)
+        };
 
         // Skip previous pages and retrieve only the requested number of items.
         var items = await query
