@@ -107,6 +107,32 @@ public class ItemsControllerTests
         Assert.Equal(new[] { 3 }, items.Select(item => item.Id));
     }
 
+    // Verify that a page number below 1 returns a bad request.
+    [Fact]
+    public async Task GetItems_InvalidPage_ReturnsBadRequest()
+    {
+        await using var db = CreateDatabase();
+        var controller = new ItemsController(db);
+
+        var result = await controller.GetItems(null, null, null, null, page: 0);
+
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+    }
+
+    // Verify that a page size outside the allowed range returns a bad request.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(101)]
+    public async Task GetItems_InvalidSize_ReturnsBadRequest(int size)
+    {
+        await using var db = CreateDatabase();
+        var controller = new ItemsController(db);
+
+        var result = await controller.GetItems(null, null, null, null, size: size);
+
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+    }
+
     // Tests if items can be filtered by item line.
     [Fact]
     public async Task GetItems_FilterByItemLine_ReturnsMatchingItems()
