@@ -47,6 +47,8 @@ jobs:
         run: dotnet build CargoHub.sln --configuration Release --no-restore
       - name: Test
         run: dotnet test CargoHub.sln --configuration Release --no-build --logger trx --collect:"XPlat Code Coverage" --results-directory TestResults
+      - name: Validate legacy release import
+        run: python3 -m unittest discover -s database/postgresql/tests -v
       - name: Test and coverage overview
         if: always()
         run: python3 deployment/csharp/test-summary.py TestResults
