@@ -6,6 +6,8 @@ x-api: &api
     ASPNETCORE_ENVIRONMENT: Production
     ASPNETCORE_URLS: http://+:8080
     Api__Version: v2
+    Resend__ApiKey: '${CARGOHUB_RESEND_API_KEY:-}'
+    Resend__FromEmail: '${CARGOHUB_RESEND_FROM_EMAIL:-}'
     AccessLog__Directory: /app/logs/access
     Audit__AdditionalDirectories__0: /app/logs/peer
     Swagger__Enabled: 'true'

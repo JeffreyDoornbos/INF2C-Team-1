@@ -61,6 +61,12 @@ public static class PiiStartupValidator
             ["account"] = ["name", "email", "email_hash"]
         };
 
+        await using (var exists = new NpgsqlCommand("SELECT to_regclass('public.blockage_email_settings') IS NOT NULL", connection))
+        {
+            if ((bool)(await exists.ExecuteScalarAsync(cancellationToken))!)
+                protectedColumns["blockage_email_settings"] = ["floor_manager_email"];
+        }
+
         const string sql = """
             SELECT t.relname, c.conname
             FROM pg_constraint c

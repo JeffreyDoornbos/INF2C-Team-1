@@ -270,6 +270,8 @@ public sealed class CargoHubDbContext(
             Protect<Warehouse>(nameof(Warehouse.ContactPhone), "warehouse.contact_phone");
             Protect<Warehouse>(nameof(Warehouse.ContactEmail), "warehouse.contact_email");
 
+            Protect<BlockageEmailSettings>(nameof(CargoHub.Api.Domain.BlockageEmailSettings.FloorManagerEmail), "blockage_email_settings.floor_manager_email");
+
             // Other potentially personal data.
             Protect<Order>(nameof(Order.ShippingNotes), "order.shipping_notes");
             Protect<Shipment>(nameof(Shipment.CarrierName), "shipment.carrier_name");
