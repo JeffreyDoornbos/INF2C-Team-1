@@ -1,0 +1,245 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CargoHub access log version 1.0",
+  "description": "One structured access record. Definitions and provenance rules: NFR-3.1-access-logformaat.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "timestamp",
+    "request_id",
+    "http_method",
+    "endpoint",
+    "account_id",
+    "roles",
+    "status_code",
+    "event",
+    "duration_ms"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$(?![\\s\\S])",
+      "description": "UTC event completion/abort time, exactly millisecond precision."
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$(?![\\s\\S])",
+      "maxLength": 128
+    },
+    "http_method": {
+      "enum": [
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE",
+        "PATCH",
+        "HEAD",
+        "OPTIONS",
+        "CONNECT",
+        "TRACE",
+        "OTHER"
+      ]
+    },
+    "endpoint": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 256,
+      "pattern": "^/api/v[1-9][0-9]*(?:/[A-Za-z0-9_{}:.-]+)*$(?![\\s\\S])",
+      "description": "Server-selected normalized route template, never raw path, route values or query string. Null for unmatched routing."
+    },
+    "account_id": {
+      "oneOf": [
+        {
+          "const": -1
+        },
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$(?![\\s\\S])",
+          "maxLength": 64
+        }
+      ],
+      "description": "Verified internal account ID as string; numeric -1 is the unidentified-account sentinel agreed on 25 November 2026."
+    },
+    "roles": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,63}$(?![\\s\\S])",
+        "maxLength": 64
+      },
+      "description": "Verified canonical roles sorted ordinally; exactly [\"undefined\"] when unknown. undefined is a sentinel, never a permission.",
+      "minItems": 1
+    },
+    "status_code": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 200,
+      "maximum": 599
+    },
+    "event": {
+      "enum": [
+        "request_completed",
+        "authentication_failed",
+        "authorization_denied",
+        "request_failed",
+        "request_aborted"
+      ]
+    },
+    "duration_ms": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Finite elapsed time measured with a monotonic timer, rounded to 3 decimal places."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "account_id": {
+            "const": -1
+          }
+        },
+        "required": [
+          "account_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "roles": {
+            "const": [
+              "undefined"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "authentication_failed"
+          }
+        },
+        "required": [
+          "event"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status_code": {
+            "const": 401
+          },
+          "account_id": {
+            "const": -1
+          },
+          "roles": {
+            "const": [
+              "undefined"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "authorization_denied"
+          }
+        },
+        "required": [
+          "event"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status_code": {
+            "const": 403
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "request_failed"
+          }
+        },
+        "required": [
+          "event"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status_code": {
+            "type": "integer",
+            "minimum": 500,
+            "maximum": 599
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "request_completed"
+          }
+        },
+        "required": [
+          "event"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status_code": {
+            "type": "integer",
+            "minimum": 200,
+            "maximum": 499,
+            "not": {
+              "enum": [
+                401,
+                403
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "roles": {
+            "contains": {
+              "const": "undefined"
+            }
+          }
+        },
+        "required": [
+          "roles"
+        ]
+      },
+      "then": {
+        "properties": {
+          "roles": {
+            "const": [
+              "undefined"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

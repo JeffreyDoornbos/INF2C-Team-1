@@ -1,0 +1,329 @@
+{
+  "checked_on": "2026-12-06",
+  "checked_at_utc": "2026-12-06T21:22:53.012018+00:00",
+  "scope": "Schema and fictitious examples only; not application, middleware, authentication or file-writing tests.",
+  "validator": "jsonschema",
+  "validator_version": "4.25.1",
+  "python_version": "3.13.0",
+  "draft": "2020-12",
+  "date_time_format_checking": true,
+  "schema_meta_validation_passed": true,
+  "schema_sha256": "b678d424920c76343b97fd4a9cd5cd633e03e57c8fed4bd7a8a106298a575ccc",
+  "examples_sha256": "7d4c749e47ebdc394230fb65bc8b24fb4cb245c899f86a4569a433a26b41130d",
+  "example_records_valid": 14,
+  "example_roles_sorted": true,
+  "utf8_no_bom_single_line_records": true,
+  "negative_schema_variants_rejected": 58,
+  "negative_variants": [
+    {
+      "case": "required_field_missing:schema_version",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "required_field_missing:timestamp",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "required_field_missing:request_id",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "required_field_missing:http_method",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "required_field_missing:endpoint",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "required_field_missing:account_id",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "required_field_missing:roles",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "required_field_missing:status_code",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "required_field_missing:event",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "required_field_missing:duration_ms",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "unknown_or_forbidden_field:API_KEY",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "unknown_or_forbidden_field:api_key",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "unknown_or_forbidden_field:authorization",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "unknown_or_forbidden_field:token",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "unknown_or_forbidden_field:headers",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "unknown_or_forbidden_field:query_string",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "unknown_or_forbidden_field:request_body",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "unknown_or_forbidden_field:response_body",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "unknown_or_forbidden_field:exception",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "unknown_or_forbidden_field:ip_address",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "wrong_schema_version",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "timestamp_not_UTC",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "timestamp_invalid_calendar_date",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "timestamp_missing_milliseconds",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "timestamp_control_suffix",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "endpoint_contains_query",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "endpoint_contains_control_suffix",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "account_is_email",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "account_is_number_instead_of_string",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "account_control_suffix",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "unknown_account_has_roles",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "role_is_string_instead_of_array",
+      "rejected": true,
+      "violations": 2
+    },
+    {
+      "case": "duplicate_roles",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "role_control_suffix",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "request_id_control_suffix",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "request_id_too_long",
+      "rejected": true,
+      "violations": 2
+    },
+    {
+      "case": "unknown_event",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "lowercase_HTTP_method",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "arbitrary_HTTP_method",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "negative_duration",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "duration_is_string",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "status_is_string",
+      "rejected": true,
+      "violations": 2
+    },
+    {
+      "case": "interim_status",
+      "rejected": true,
+      "violations": 2
+    },
+    {
+      "case": "status_out_of_range",
+      "rejected": true,
+      "violations": 2
+    },
+    {
+      "case": "abort_status_out_of_range",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "completed_with_null_status",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "completed_with_401",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "completed_with_403",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "completed_with_500",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "authentication_failed_with_200",
+      "rejected": true,
+      "violations": 3
+    },
+    {
+      "case": "authentication_failed_with_known_account",
+      "rejected": true,
+      "violations": 2
+    },
+    {
+      "case": "authorization_denied_with_200",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "request_failed_with_200",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "legacy_null_account",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "legacy_empty_roles",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "undefined_mixed_with_role",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "unknown_account_without_undefined",
+      "rejected": true,
+      "violations": 1
+    },
+    {
+      "case": "sentinel_as_string",
+      "rejected": true,
+      "violations": 1
+    }
+  ],
+  "strict_parser_checks": [
+    {
+      "case": "duplicate_property",
+      "rejected": true
+    },
+    {
+      "case": "nan",
+      "rejected": true
+    },
+    {
+      "case": "infinity",
+      "rejected": true
+    }
+  ],
+  "not_proven": [
+    "Runtime event selection and one-record-per-request behavior",
+    "Identity and endpoint provenance",
+    "Secret exclusion from actual request data",
+    "File rotation, concurrent writing and log availability"
+  ]
+}

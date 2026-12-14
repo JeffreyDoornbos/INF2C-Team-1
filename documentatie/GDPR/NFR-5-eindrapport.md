@@ -1,6 +1,6 @@
 # NFR-5 – GDPR en bescherming van persoonsgegevens
 
-**Datum:** 6 december 2026  
+**Datum:** 6 december 2026
 **Branch:** nfr-5gdpr
 
 ## 1. Doelstelling

@@ -10,12 +10,15 @@ public static class AccessRules
     public static readonly string[] Roles = [Root, Admin, User];
     public static readonly string[] Methods = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
     public static readonly string[] BusinessResources = ["warehouses", "locations", "items", "inventories",
-        "clients", "suppliers", "orders", "shipments", "transfers", "item_groups", "item_lines", "item_types"];
+        "clients", "suppliers", "orders", "shipments", "transfers", "item_groups", "item_lines", "item_types", "blockages"];
     public static readonly string[] ManagementResources = ["accounts", "api_keys"];
+    public const string BlockageEmailSettings = "blockage-email-settings";
 
     public static bool RoleAllows(string role, string resource, string method)
     {
         if (!Methods.Contains(method)) return false;
+        if (resource == "access") return role == Root && method == "GET";
+        if (resource == BlockageEmailSettings) return role == Root && method is "GET" or "PUT";
         if (ManagementResources.Contains(resource)) return role is Root or Admin;
         if (!BusinessResources.Contains(resource)) return false;
         return role is Root or Admin || role == User && method is "GET" or "HEAD";
@@ -48,6 +51,6 @@ public static class AccessRules
 
     public static bool ValidScope(Dictionary<string, Dictionary<string, bool>>? scope) =>
         scope is { Count: > 0 } && scope.All(resource =>
-            (resource.Key == "*" || BusinessResources.Contains(resource.Key) || ManagementResources.Contains(resource.Key)) &&
+            (resource.Key == "*" || resource.Key == "access" || resource.Key == BlockageEmailSettings || BusinessResources.Contains(resource.Key) || ManagementResources.Contains(resource.Key)) &&
             resource.Value is { Count: > 0 } && resource.Value.Keys.All(method => method == "*" || Methods.Contains(method)));
 }

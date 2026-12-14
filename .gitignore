@@ -13,3 +13,6 @@ bin/
 obj/
 **/bin/
 **/obj/
+
+# Generated access records may contain internal account identifiers.
+**/Logs/Access/

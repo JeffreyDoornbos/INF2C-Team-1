@@ -114,10 +114,17 @@ public sealed class TransferTests(PostgresFixture fixture)
         db.Inventories.AddRange(
             new Inventory { ItemId = 1, LocationId = id + 10, QuantityOnHand = 100, QuantityAllocated = 20 },
             new Inventory { ItemId = 1, LocationId = id + 11, QuantityOnHand = 20 });
+        var now = DateTimeOffset.UtcNow;
         db.Transfers.Add(new Transfer
         {
-            Id = id, Reference = "CI-" + id, FromLocationId = id + 10,
-            ToLocationId = id + 11, TransferStatus = "Scheduled"
+            Id = id,
+            Reference = "CI-" + id,
+            FromLocationId = id + 10,
+            ToLocationId = id + 11,
+            TransferStatus = "Scheduled",
+            CreatedAt = now,
+            UpdatedAt = now,
+            StatusChangedAt = now
         });
         db.TransferItems.Add(new TransferItem { TransferId = id, ItemId = 1, Amount = 10 });
         await db.SaveChangesAsync();

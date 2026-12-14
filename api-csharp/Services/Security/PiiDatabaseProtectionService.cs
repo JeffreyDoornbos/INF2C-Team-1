@@ -70,6 +70,13 @@ public sealed class PiiDatabaseProtectionService
 
         await connection.OpenAsync(cancellationToken);
 
+        var columnsToProtect = new Dictionary<string, string[]>(ProtectedColumns);
+        await using (var exists = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='blockage_email_settings' AND column_name='floor_manager_email')", connection))
+        {
+            if ((bool)(await exists.ExecuteScalarAsync(cancellationToken))!)
+                columnsToProtect["blockage_email_settings"] = ["floor_manager_email"];
+        }
+
         await using var transaction =
             await connection.BeginTransactionAsync(
                 cancellationToken);
@@ -92,8 +99,14 @@ public sealed class PiiDatabaseProtectionService
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
 
+        if (columnsToProtect.ContainsKey("blockage_email_settings"))
+        {
+            await using var optionalLock = new NpgsqlCommand("LOCK TABLE public.blockage_email_settings IN SHARE ROW EXCLUSIVE MODE", connection, transaction);
+            await optionalLock.ExecuteNonQueryAsync(cancellationToken);
+        }
+
         // Verify all existing ciphertext before enabling constraints.
-        foreach (var table in ProtectedColumns)
+        foreach (var table in columnsToProtect)
         {
             foreach (string column in table.Value)
             {
@@ -169,7 +182,7 @@ public sealed class PiiDatabaseProtectionService
         }
 
         // Reject new plaintext values in all protected columns.
-        foreach (var table in ProtectedColumns)
+        foreach (var table in columnsToProtect)
         {
             foreach (string column in table.Value)
             {

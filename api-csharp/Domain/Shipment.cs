@@ -8,6 +8,7 @@ public sealed class Shipment
     public DateTimeOffset ShipmentDate { get; set; }
     public string ShipmentType { get; set; } = string.Empty;
     public string ShipmentStatus { get; set; } = string.Empty;
+    public DateTimeOffset StatusChangedAt { get; set; }
     public string CarrierName { get; set; } = string.Empty;
     public string ShippingMethod { get; set; } = string.Empty;
     public string PaymentType { get; set; } = string.Empty;

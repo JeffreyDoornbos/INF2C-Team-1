@@ -94,6 +94,13 @@ public sealed class PiiMigrationService
 
         await connection.OpenAsync(cancellationToken);
 
+        var columnsToProtect = new Dictionary<string, string[]>(PiiColumns);
+        await using (var exists = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='blockage_email_settings' AND column_name='floor_manager_email')", connection))
+        {
+            if ((bool)(await exists.ExecuteScalarAsync(cancellationToken))!)
+                columnsToProtect["blockage_email_settings"] = ["floor_manager_email"];
+        }
+
         await using var transaction =
             await connection.BeginTransactionAsync(
                 cancellationToken);
@@ -123,6 +130,12 @@ public sealed class PiiMigrationService
             {
                 await lockCommand.ExecuteNonQueryAsync(
                     cancellationToken);
+            }
+
+            if (columnsToProtect.ContainsKey("blockage_email_settings"))
+            {
+                await using var optionalLock = new NpgsqlCommand("LOCK TABLE public.blockage_email_settings IN SHARE ROW EXCLUSIVE MODE", connection, transaction);
+                await optionalLock.ExecuteNonQueryAsync(cancellationToken);
             }
 
             // Migrate account personal data and email lookup hashes.
@@ -274,7 +287,7 @@ public sealed class PiiMigrationService
                 encryptedFields += 2;
             }
 
-            foreach (var table in PiiColumns)
+            foreach (var table in columnsToProtect)
             {
                 string tableName = table.Key;
                 string[] columns = table.Value;

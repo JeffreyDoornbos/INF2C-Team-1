@@ -109,8 +109,34 @@ runner-downloadmetadata inclusief SHA-256. Kopieer geen persoonlijk GitHub-token
 of VM-wachtwoord naar de worker. GitHub toont de worker onder Settings > Actions
 > Runners. De runner-service start automatisch na een herstart.
 
+
+## Dagelijkse access logs
+
+Elke C#-slot bewaart JSON Lines in `/app/logs/access/access-dd-mm-yyyy.log` met een UTC-datum. De named volumes `access-logs-blue` en `access-logs-green` blijven bij containervervanging bestaan; delen van een schrijfvolume tussen processen wordt niet ondersteund. Het image bereidt de map voor de niet-root applicatiegebruiker voor. Zie [NFR 3.2](../../documentatie/NFR-3.2-dagelijkse-access-logs.md) voor het lokale Docker-testbewijs, controle na uitrol en herstel bij EventId 7401. Voor volledige audits moeten beide slotvolumes worden meegenomen. De bewaartermijn is nog niet vastgesteld; deze implementatie verwijdert geen oude logs.
 ## Eenmalige overgang naar RBAC
 
 Werk vóór de eerste RBAC-release ook `/opt/cargohub-v2/deploy.py` op de VPS bij vanuit deze map. Dit script wordt bij een normale release niet vervangen. De oude probe roept warehouses zonder sleutel aan en krijgt met RBAC een 401, waardoor hij de nieuwe versie terecht niet omschakelt.
 
 Rol daarna de release uit, voer het expliciete `--bootstrap-root`-commando uit op de actieve nieuwe container en sla de sleutel veilig op. Het databasewachtwoord en de deployment-SSH-sleutel blijven afzonderlijke geheimen. Zie de volledige procedure in [FR-2-RBAC](../../documentatie/FR-2-RBAC.md).
+
+## FR-7 release compatibility
+
+Before the first FR-7 rollout, update the server-side `deploy.py` and `compose.yml`
+from this directory. The receiver is not replaced by the release ZIP. Existing
+31-column PII protection and the new 32-column protection are both supported;
+startup validates the required constraints by name.
+
+The first FR-7 release uses an initial status migration that installs database
+insert defaults and status-change triggers in the same migration transaction.
+The preceding API slot can therefore keep creating records and changing statuses
+until proxy cutover, and during a code rollback. Ordinary edits preserve the
+status clock; explicit new-API timestamps are preserved. A follow-up migration also installs the shim on development databases that had already
+applied the unreleased original FR-7 migration. Keep these compatibility
+triggers while an older image can still be used. Do not roll the schema back while
+the new image is running.
+
+The new floor-manager email uses the existing PII converter, migration and
+protection services. On a previously protected database its new nullable column
+is protected during schema migration. Email notifications remain disabled by
+default. Set `CARGOHUB_RESEND_API_KEY` and `CARGOHUB_RESEND_FROM_EMAIL` only in the
+server's private `.env` before deliberately enabling email; never commit them.

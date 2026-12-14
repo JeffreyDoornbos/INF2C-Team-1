@@ -17,7 +17,7 @@ namespace CargoHub.Api.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -132,6 +132,92 @@ namespace CargoHub.Api.Migrations
                         {
                             t.HasCheckConstraint("ck_api_key_access", "jsonb_typeof(endpoint_access) = 'object'");
                         });
+                });
+
+            modelBuilder.Entity("CargoHub.Api.Domain.BlockageEmailSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<DateTimeOffset?>("EnabledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enabled_at");
+
+                    b.Property<string>("FloorManagerEmail")
+                        .HasColumnType("text")
+                        .HasColumnName("floor_manager_email");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("blockage_email_settings", (string)null);
+                });
+
+            modelBuilder.Entity("CargoHub.Api.Domain.BlockageNotification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("EmailAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("email_attempts");
+
+                    b.Property<Guid?>("EmailClaimToken")
+                        .HasColumnType("uuid")
+                        .HasColumnName("email_claim_token");
+
+                    b.Property<DateTimeOffset?>("EmailClaimedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("email_claimed_at");
+
+                    b.Property<DateTimeOffset?>("EmailSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("email_sent_at");
+
+                    b.Property<string>("LastEmailError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("last_email_error");
+
+                    b.Property<DateTimeOffset>("NotifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("notified_at");
+
+                    b.Property<int>("ProcessId")
+                        .HasColumnType("integer")
+                        .HasColumnName("process_id");
+
+                    b.Property<string>("ProcessType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("process_type");
+
+                    b.Property<DateTimeOffset>("StatusChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("status_changed_at");
+
+                    b.Property<int>("WarehouseId")
+                        .HasColumnType("integer")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessType", "ProcessId", "StatusChangedAt")
+                        .IsUnique();
+
+                    b.ToTable("blockage_notification", (string)null);
                 });
 
             modelBuilder.Entity("CargoHub.Api.Domain.Client", b =>
@@ -561,6 +647,10 @@ namespace CargoHub.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("shipping_notes");
 
+                    b.Property<DateTimeOffset>("StatusChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("status_changed_at");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -679,6 +769,10 @@ namespace CargoHub.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("shipping_method");
+
+                    b.Property<DateTimeOffset>("StatusChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("status_changed_at");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
@@ -829,6 +923,10 @@ namespace CargoHub.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("reference");
 
+                    b.Property<DateTimeOffset>("StatusChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("status_changed_at");
+
                     b.Property<int>("ToLocationId")
                         .HasColumnType("integer")
                         .HasColumnName("to_location_id");
@@ -908,6 +1006,12 @@ namespace CargoHub.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("address");
 
+                    b.Property<int>("BlockageCheckIntervalMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(15)
+                        .HasColumnName("blockage_check_interval_minutes");
+
                     b.Property<string>("City")
                         .IsRequired()
                         .HasColumnType("text")
@@ -949,10 +1053,22 @@ namespace CargoHub.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<int>("OrderBlockageThresholdMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("order_blockage_threshold_minutes");
+
                     b.Property<string>("Province")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("province");
+
+                    b.Property<int>("ShipmentBlockageThresholdMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("shipment_blockage_threshold_minutes");
+
+                    b.Property<int>("TransferBlockageThresholdMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("transfer_blockage_threshold_minutes");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()

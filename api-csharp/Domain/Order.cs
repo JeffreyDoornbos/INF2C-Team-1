@@ -9,6 +9,7 @@ public sealed class Order
     public string Reference { get; set; } = string.Empty;
     public string CustomerPoNumber { get; set; } = string.Empty;
     public string OrderStatus { get; set; } = string.Empty;
+    public DateTimeOffset StatusChangedAt { get; set; }
     public string? ShippingNotes { get; set; }
     public int WarehouseId { get; set; }
     public int ShipToClientId { get; set; }

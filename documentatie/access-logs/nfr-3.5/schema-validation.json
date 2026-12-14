@@ -1,0 +1,13 @@
+{
+  "checked_on": "2026-12-07",
+  "validator": "jsonschema 4.25.1 Draft 2020-12 + FormatChecker",
+  "schema_sha256": "b678d424920c76343b97fd4a9cd5cd633e03e57c8fed4bd7a8a106298a575ccc",
+  "system_records_valid": 20,
+  "docker_records_valid": 4,
+  "all_valid": true,
+  "evidence_sha256": {
+    "system-results.json": "2c79d564a9d9ae2c08299048785916f081b0f537185b70ab8b8cd07f9ee6d0ae",
+    "docker-results.json": "f47d6e17c537d99351dfbb6581ad2851ea1b5f514bc11bd5b7351dd05327400a",
+    "test-results.json": "0783872862640e0b26f1c71ad6f635d38d98e6974b75f07804d65757eea872c4"
+  }
+}
