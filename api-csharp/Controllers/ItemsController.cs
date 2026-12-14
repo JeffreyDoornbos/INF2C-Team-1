@@ -1,5 +1,6 @@
 using CargoHub.Api.Data;
 using CargoHub.Api.Domain;
+using CargoHub.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -33,26 +34,14 @@ public class ItemsController : ControllerBase
         [FromQuery] string sortBy = "id") 
         
     {
-        // Validate that the page number is within the allowed range.
-        if (page < 1 || page > 1_000_000)
+        var validationError = ListQueryOptions.Validate(page, size, from, to);
+        if (validationError is not null)
         {
-            return BadRequest("The page parameter must be between 1 and 1000000.");
-        }
-
-        if (size < 1 || size > 100)
-        {
-            return BadRequest("The size parameter must be between 1 and 100.");
-        }
-
-        // Validate that the start date is not later than the end date.
-        if (from.HasValue && to.HasValue && from.Value > to.Value)
-        {
-            return BadRequest("The from date cannot be later than the to date.");
+            return BadRequest(validationError);
         }
 
         // Validate the sort direction.
-        if (!string.Equals(sort, "asc", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(sort, "desc", StringComparison.OrdinalIgnoreCase))
+        if (!ListQueryOptions.IsValidSortDirection(sort))
         {
             return BadRequest("Sort must be either 'asc' or 'desc'.");
         }
@@ -70,16 +59,14 @@ public class ItemsController : ControllerBase
         // Apply the date range filter using the item's update date.
         if (from.HasValue)
         {
-            var fromDate = new DateTimeOffset(
-                from.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+            var fromDate = ListQueryOptions.StartOfUtcDay(from.Value);
 
             query = query.Where(item => item.UpdatedAt >= fromDate);
         }
 
         if (to.HasValue)
         {
-            var toDateExclusive = new DateTimeOffset(
-                to.Value.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+            var toDateExclusive = ListQueryOptions.StartOfNextUtcDay(to.Value);
 
             query = query.Where(item => item.UpdatedAt < toDateExclusive);
         }
@@ -106,8 +93,7 @@ public class ItemsController : ControllerBase
         }
 
         // Determine the sort direction.
-        var descending = string.Equals(
-            sort, "desc", StringComparison.OrdinalIgnoreCase);
+        var descending = ListQueryOptions.IsDescending(sort);
 
         // Apply sorting using only the fields allowed by the whitelist.
         // Use the item ID as a secondary sort to keep pagination stable.
@@ -134,7 +120,7 @@ public class ItemsController : ControllerBase
 
         // Skip previous pages and retrieve only the requested number of items.
         var items = await query
-            .Skip((page - 1) * size)
+            .Skip(ListQueryOptions.GetOffset(page, size))
             .Take(size)
             .ToListAsync();
 
