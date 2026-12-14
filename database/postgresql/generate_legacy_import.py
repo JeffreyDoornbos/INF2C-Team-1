@@ -104,6 +104,20 @@ def copy_value(value):
             .replace("\n", "\\n").replace("\r", "\\r"))
 
 
+def legacy_row(table, row):
+    """Supply only FR7 additions absent from the original JSON, as migrations do."""
+    if not isinstance(row, dict):
+        raise ValueError("Expected a JSON object")
+    row = dict(row)
+    if table == "warehouse":
+        for column in ("blockage_check_interval_minutes", "order_blockage_threshold_minutes",
+                       "shipment_blockage_threshold_minutes", "transfer_blockage_threshold_minutes"):
+            row.setdefault(column, 15)
+    if table in {"order", "shipment", "transfer"} and "created_at" in row:
+        row.setdefault("status_changed_at", row["created_at"])
+    return row
+
+
 def main():
     tables = []
     sources = {}
@@ -119,7 +133,11 @@ def main():
         converted = []
         date_conversions = {}
         for index, row in enumerate(rows):
-            if not isinstance(row, dict) or set(row) != expected:
+            try:
+                row = legacy_row(table, row)
+            except ValueError as exc:
+                raise ValueError(f"{table}.json record {index}: {exc}") from exc
+            if set(row) != expected:
                 raise ValueError(f"{table}.json record {index}: fields do not match {entity}.cs")
             output_row = []
             for column, kind in columns:
@@ -202,6 +220,8 @@ def main():
             "shipment.shipment_date": "UTC timestamp, retaining the instant",
             "item.commodity_code": "JSON integer converted to text",
             "created_at/updated_at": "UTC timestamp, retaining the instant",
+            "warehouse.FR7 settings": "Missing settings use the migration default of 15 minutes",
+            "order/shipment/transfer.status_changed_at": "Missing status clock uses created_at, matching the FR7 backfill",
         },
         "sources": sources, "entity_sha256": model_hashes,
     }
