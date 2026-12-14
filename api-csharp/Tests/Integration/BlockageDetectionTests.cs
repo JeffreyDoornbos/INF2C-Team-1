@@ -140,7 +140,9 @@ public sealed class BlockageDetectionTests(PostgresFixture fixture)
 
         const string floorManagerEmail = "floor-manager-ci@example.invalid";
 
-        var enabledAt = DateTimeOffset.UtcNow.AddMinutes(-1);
+        // Leg het inschakelmoment na bestaande fixturedata; de testklok
+        // schuift daarna door totdat alleen deze nieuwe order vastloopt.
+        var enabledAt = DateTimeOffset.UtcNow.AddMinutes(1);
 
         try
         {
@@ -182,11 +184,8 @@ public sealed class BlockageDetectionTests(PostgresFixture fixture)
                     Name = "Post-enable blockage test client"
                 });
 
-                // De orderstatus verandert vóór het inschakelmoment.
-                // De blokkadedrempel wordt echter pas ná het inschakelmoment bereikt.
-                var statusChangedAt = enabledAt
-                    .AddMinutes(-thresholdMinutes)
-                    .AddSeconds(1);
+                // Zowel de aanmaak als de blokkade vinden na inschakeling plaats.
+                var statusChangedAt = enabledAt.AddSeconds(1);
 
                 db.Orders.Add(new Order
                 {
@@ -197,6 +196,7 @@ public sealed class BlockageDetectionTests(PostgresFixture fixture)
                     WarehouseId = 1,
                     Reference = "BLOCK-ORDER-704",
                     OrderStatus = "Pending",
+                    CreatedAt = statusChangedAt,
                     StatusChangedAt = statusChangedAt,
                     OrderDate = DateOnly.FromDateTime(DateTime.UtcNow),
                     RequestDate = DateOnly.FromDateTime(DateTime.UtcNow)
@@ -212,7 +212,8 @@ public sealed class BlockageDetectionTests(PostgresFixture fixture)
                 var service = new BlockageDetectionService(
                     db,
                     emailService,
-                    NullLogger<BlockageDetectionService>.Instance);
+                    NullLogger<BlockageDetectionService>.Instance,
+                    new FixedTimeProvider(enabledAt.AddMinutes(thresholdMinutes + 2)));
 
                 // Twee detectieruns mogen maar één e-mail versturen.
                 await service.CheckWarehouseAsync(1, CancellationToken.None);

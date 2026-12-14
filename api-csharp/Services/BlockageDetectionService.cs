@@ -5,6 +5,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CargoHub.Api.Services;
 
+/// <summary>
+/// Registreert blokkades, maar verstuurt alleen mail voor processen die vanaf
+/// de huidige inschakeling van e-mailmeldingen zijn aangemaakt.
+/// </summary>
 public sealed class BlockageDetectionService(
     CargoHubDbContext db,
     IEmailService emailService,
@@ -51,6 +55,7 @@ public sealed class BlockageDetectionService(
             .Select(x => new
             {
                 x.Id,
+                x.CreatedAt,
                 x.StatusChangedAt,
                 x.UpdatedAt
             })
@@ -62,6 +67,7 @@ public sealed class BlockageDetectionService(
                 warehouseId,
                 "Order",
                 order.Id,
+                order.CreatedAt,
                 order.StatusChangedAt,
                 order.UpdatedAt,
                 warehouse.OrderBlockageThresholdMinutes,
@@ -79,6 +85,7 @@ public sealed class BlockageDetectionService(
                 select new
                 {
                     shipment.Id,
+                    shipment.CreatedAt,
                     shipment.StatusChangedAt,
                     shipment.UpdatedAt
                 })
@@ -90,6 +97,7 @@ public sealed class BlockageDetectionService(
                 warehouseId,
                 "Shipment",
                 shipment.Id,
+                shipment.CreatedAt,
                 shipment.StatusChangedAt,
                 shipment.UpdatedAt,
                 warehouse.ShipmentBlockageThresholdMinutes,
@@ -107,6 +115,7 @@ public sealed class BlockageDetectionService(
                 select new
                 {
                     transfer.Id,
+                    transfer.CreatedAt,
                     transfer.StatusChangedAt,
                     transfer.UpdatedAt
                 })
@@ -118,6 +127,7 @@ public sealed class BlockageDetectionService(
                 warehouseId,
                 "Transfer",
                 transfer.Id,
+                transfer.CreatedAt,
                 transfer.StatusChangedAt,
                 transfer.UpdatedAt,
                 warehouse.TransferBlockageThresholdMinutes,
@@ -129,6 +139,7 @@ public sealed class BlockageDetectionService(
         int warehouseId,
         string processType,
         int processId,
+        DateTimeOffset createdAt,
         DateTimeOffset statusChangedAt,
         DateTimeOffset updatedAt,
         int thresholdMinutes,
@@ -166,6 +177,11 @@ public sealed class BlockageDetectionService(
                 cancellationToken);
 
         if (settings?.Enabled != true || !settings.EnabledAt.HasValue)
+            return;
+
+        // Alleen records die vanaf deze inschakeling zijn aangemaakt mogen mailen.
+        // Een nieuwe status of latere blokkade maakt een oud record niet nieuw.
+        if (createdAt < settings.EnabledAt.Value)
             return;
 
         // De blokkade ontstaat op het moment dat de drempel wordt bereikt.
