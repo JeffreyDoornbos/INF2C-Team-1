@@ -73,6 +73,40 @@ public class ItemsControllerTests
         Assert.Equal(2, items.Count());
     }
 
+    // Verify that the first page returns only the requested number of items.
+    [Fact]
+    public async Task GetItems_ReturnsFirstPage()
+    {
+        await using var db = CreateDatabase();
+        db.Items.AddRange(NewItem(1), NewItem(2), NewItem(3));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var result = await controller.GetItems(null, null, null, null, page: 1, size: 2);
+
+        var okResult = Assert.IsType<OkObjectResult>(result.Result);
+        var items = Assert.IsAssignableFrom<IEnumerable<Item>>(okResult.Value);
+
+        Assert.Equal(new[] { 1, 2 }, items.Select(item => item.Id));
+    }
+
+    // Verify that the second page returns the remaining items.
+    [Fact]
+    public async Task GetItems_ReturnsSecondPage()
+    {
+        await using var db = CreateDatabase();
+        db.Items.AddRange(NewItem(1), NewItem(2), NewItem(3));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var result = await controller.GetItems(null, null, null, null, page: 2, size: 2);
+
+        var okResult = Assert.IsType<OkObjectResult>(result.Result);
+        var items = Assert.IsAssignableFrom<IEnumerable<Item>>(okResult.Value);
+
+        Assert.Equal(new[] { 3 }, items.Select(item => item.Id));
+    }
+
     // Tests if items can be filtered by item line.
     [Fact]
     public async Task GetItems_FilterByItemLine_ReturnsMatchingItems()

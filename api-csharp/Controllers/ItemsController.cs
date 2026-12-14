@@ -17,17 +17,31 @@ public class ItemsController : ControllerBase
         _context = context;
     }
 
-    // GET /api/v1/items - Retrieve all items with optional query parameter filtering
+
+    // GET /api/v1/items - Retrieve items with optional filtering and pagination
     [HttpGet("api/v1/items")]
     public async Task<ActionResult<IEnumerable<Item>>> GetItems(
         [FromQuery(Name = "item_line")] int? itemLineId,
         [FromQuery(Name = "item_group")] int? itemGroupId,
         [FromQuery(Name = "item_type")] int? itemTypeId,
-        [FromQuery(Name = "supplier")] int? supplierId)
+        [FromQuery(Name = "supplier")] int? supplierId,
+        [FromQuery] int page = 1,
+        [FromQuery] int size = 20)
     {
+        // Validate pagination parameters.
+        if (page < 1)
+        {
+            return BadRequest("The page parameter must be at least 1.");
+        }
+
+        if (size < 1 || size > 100)
+        {
+            return BadRequest("The size parameter must be between 1 and 100.");
+        }
+
         var query = _context.Items.AsNoTracking().AsQueryable();
 
-        // Apply filters if query parameters are provided
+        // Apply existing filters if query parameters are provided.
         if (itemLineId.HasValue)
         {
             query = query.Where(item => item.ItemLineId == itemLineId.Value);
@@ -48,9 +62,18 @@ public class ItemsController : ControllerBase
             query = query.Where(item => item.SupplierId == supplierId.Value);
         }
 
-        var items = await query.ToListAsync();
+        // Use a stable order so items do not move unpredictably between pages.
+        query = query.OrderBy(item => item.Id);
+
+        // Skip previous pages and retrieve only the requested number of items.
+        var items = await query
+            .Skip((page - 1) * size)
+            .Take(size)
+            .ToListAsync();
+
         return Ok(items);
     }
+
 
     // GET /api/v1/items/{id} - Retrieve a single item by ID
     [HttpGet("api/v1/items/{id:int}")]
