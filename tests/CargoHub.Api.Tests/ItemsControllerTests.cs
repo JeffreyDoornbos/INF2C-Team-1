@@ -133,6 +133,78 @@ public class ItemsControllerTests
         Assert.IsType<BadRequestObjectResult>(result.Result);
     }
 
+    // Verify that the date range includes items updated on both boundary dates.
+    [Fact]
+    public async Task GetItems_FilterByDateRange_ReturnsMatchingItems()
+    {
+        await using var db = CreateDatabase();
+
+        var first = NewItem(1);
+        first.UpdatedAt = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        var second = NewItem(2);
+        second.UpdatedAt = new DateTimeOffset(2026, 1, 31, 23, 59, 0, TimeSpan.Zero);
+
+        var third = NewItem(3);
+        third.UpdatedAt = new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero);
+
+        db.Items.AddRange(first, second, third);
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+
+        var result = await controller.GetItems(
+            null, null, null, null,
+            from: new DateOnly(2026, 1, 1),
+            to: new DateOnly(2026, 1, 31));
+
+        var okResult = Assert.IsType<OkObjectResult>(result.Result);
+        var items = Assert.IsAssignableFrom<IEnumerable<Item>>(okResult.Value);
+
+        Assert.Equal(new[] { 1, 2 }, items.Select(item => item.Id));
+    }
+
+    // Verify that a start date later than the end date returns a bad request.
+    [Fact]
+    public async Task GetItems_InvalidDateRange_ReturnsBadRequest()
+    {
+        await using var db = CreateDatabase();
+        var controller = new ItemsController(db);
+
+        var result = await controller.GetItems(
+            null, null, null, null,
+            from: new DateOnly(2026, 2, 1),
+            to: new DateOnly(2026, 1, 1));
+
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+    }
+
+    // Verify that a valid date range with no matching items returns an empty result.
+    [Fact]
+    public async Task GetItems_DateRangeWithoutMatches_ReturnsEmptyList()
+    {
+        await using var db = CreateDatabase();
+
+        var item = NewItem(1);
+        item.UpdatedAt = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        db.Items.Add(item);
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+
+        var result = await controller.GetItems(
+            null, null, null, null,
+            from: new DateOnly(2026, 1, 1),
+            to: new DateOnly(2026, 1, 31));
+
+        var okResult = Assert.IsType<OkObjectResult>(result.Result);
+        var items = Assert.IsAssignableFrom<IEnumerable<Item>>(okResult.Value);
+
+        Assert.Empty(items);
+    }
+
+
     // Tests if items can be filtered by item line.
     [Fact]
     public async Task GetItems_FilterByItemLine_ReturnsMatchingItems()

@@ -26,7 +26,10 @@ public class ItemsController : ControllerBase
         [FromQuery(Name = "item_type")] int? itemTypeId,
         [FromQuery(Name = "supplier")] int? supplierId,
         [FromQuery] int page = 1,
-        [FromQuery] int size = 20)
+        [FromQuery] int size = 20,
+        [FromQuery] DateOnly? from = null,
+        [FromQuery] DateOnly? to = null)
+        
     {
         // Validate pagination parameters.
         if (page < 1)
@@ -39,7 +42,30 @@ public class ItemsController : ControllerBase
             return BadRequest("The size parameter must be between 1 and 100.");
         }
 
+        // Validate that the start date is not later than the end date.
+        if (from.HasValue && to.HasValue && from.Value > to.Value)
+        {
+            return BadRequest("The from date cannot be later than the to date.");
+        }
+
         var query = _context.Items.AsNoTracking().AsQueryable();
+
+        // Apply the date range filter using the item's update date.
+        if (from.HasValue)
+        {
+            var fromDate = new DateTimeOffset(
+                from.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+
+            query = query.Where(item => item.UpdatedAt >= fromDate);
+        }
+
+        if (to.HasValue)
+        {
+            var toDateExclusive = new DateTimeOffset(
+                to.Value.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+
+            query = query.Where(item => item.UpdatedAt < toDateExclusive);
+        }
 
         // Apply existing filters if query parameters are provided.
         if (itemLineId.HasValue)
