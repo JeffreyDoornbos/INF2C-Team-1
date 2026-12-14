@@ -32,34 +32,55 @@ public sealed class ShipmentService(CargoHubDbContext db, ShipmentItemStore line
         return orderId.HasValue ? [orderId.Value] : [];
     }
 
+
     public async Task AddShipmentAsync(ShipmentWriteRequest request, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await ValidateReferencesAsync(request.OrderId, request.Items, ct);
         ValidateDate(request.ShipmentDate);
         var now = DateTimeOffset.UtcNow;
-        var shipment = new Shipment { Id = request.Id, CreatedAt = now, UpdatedAt = now };
+
+        var shipment = new Shipment
+        {
+            Id = request.Id,
+            CreatedAt = now,
+            UpdatedAt = now,
+            StatusChangedAt = now
+        };
+
         CopyHeader(request, shipment);
         db.Add(shipment);
         await db.SaveChangesAsync(ct);
+
         // Python add_shipment uses set_items, without an ordered-stock adjustment.
         await lines.SetItemsForShipmentAsync(shipment.Id, request.Items ?? [], ct);
         await transaction.CommitAsync(ct);
     }
+
+
 
     public async Task UpdateShipmentAsync(int id, ShipmentWriteRequest request, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var shipment = await LockShipmentAsync(id, ct);
         if (shipment is null) return; // Preserve legacy 200/no-op for a missing ID.
+
         await ValidateReferencesAsync(request.OrderId, request.Items, ct);
         ValidateDate(request.ShipmentDate);
+
+        if (shipment.ShipmentStatus != request.ShipmentStatus)
+            shipment.StatusChangedAt = DateTimeOffset.UtcNow;
+
         CopyHeader(request, shipment);
         shipment.UpdatedAt = DateTimeOffset.UtcNow;
-        if (request.Items is not null) await ReplaceItemsAndAdjustOrderedAsync(id, request.Items, ct);
+
+        if (request.Items is not null)
+            await ReplaceItemsAndAdjustOrderedAsync(id, request.Items, ct);
+
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
     }
+
 
     public async Task UpdateItemsInShipmentAsync(int id, IReadOnlyList<ShipmentLineRequest> items, CancellationToken ct)
     {

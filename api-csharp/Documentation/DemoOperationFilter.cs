@@ -87,6 +87,34 @@ public sealed class DemoOperationFilter : IOperationFilter, IDocumentFilter
         if (resource is null || !Resources.TryGetValue(resource, out var entry)) return;
         var (label, model) = entry;
         var method = context.ApiDescription.HttpMethod!;
+
+        // FR-7: Swagger-voorbeeld voor blokkade-instellingen.
+        if (path.EndsWith("/blockage-settings", StringComparison.OrdinalIgnoreCase)
+            && method == "PUT")
+        {
+            operation.OperationId = context.MethodInfo.Name;
+            operation.Summary = "Magazijnen: FR-7 blokkade-instellingen wijzigen";
+            operation.Description = attribution
+                + "Stel per magazijn de maximale blokkadeduur in minuten in voor orders, zendingen en transfers. "
+                + "Alleen de root-rol mag deze instellingen wijzigen. Alle waarden moeten minimaal 1 zijn.";
+
+            var example = JsonNode.Parse("""
+            {
+                "order_blockage_threshold_minutes": 30,
+                "shipment_blockage_threshold_minutes": 60,
+                "transfer_blockage_threshold_minutes": 45
+            }
+            """)!;
+
+            if (operation.RequestBody?.Content is not null)
+            {
+                foreach (var media in operation.RequestBody.Content.Values)
+                    media.Example = example.DeepClone();
+            }
+
+            return;
+        }
+
         var classification = IsClassification(resource);
         var nested = segments.Length > 4 && resource != "inventories";
         var collection = segments.Length == 3;

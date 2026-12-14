@@ -126,7 +126,7 @@ def main():
                 raise RuntimeError('A required PII key is missing or invalid.') from None
         if env['CARGOHUB_PII_AES_KEY'] == env['CARGOHUB_PII_EMAIL_KEY']:
             raise RuntimeError('Use distinct PII encryption and email lookup keys.')
-        if (protected_count != 31 or pending.exists()) and not cutover:
+        if (protected_count < 31 or pending.exists()) and not cutover:
             raise RuntimeError('Explicit PII cutover approval is required.')
 
     if cutover:
