@@ -1,0 +1,24 @@
+{
+  "ticks": 299999999,
+  "status": 403,
+  "expected_slow": false,
+  "record": {
+    "instance_id": "api-local",
+    "request_id": "c20760fd6a244e6a870c134e411b04d6",
+    "started_at_utc": "2026-12-15T12:00:01.000Z",
+    "timestamp": "2026-12-15T12:00:01.000Z",
+    "http_method": "GET",
+    "endpoint": "/api/v2/items/test-duration/{ticks:long}/{status:int}",
+    "status_code": 403,
+    "outcome": "authorization_denied",
+    "elapsed_ticks": 299999999,
+    "timestamp_frequency": 1000000000,
+    "duration_ms": 299.999999,
+    "is_slow": false,
+    "schema_version": "1.0",
+    "threshold_ms": 300
+  },
+  "notification_count": 0,
+  "notifications": [],
+  "stored_after_three_requests": 3
+}

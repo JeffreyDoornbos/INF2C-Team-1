@@ -164,3 +164,8 @@ Zie [werking, configuratie en testbewijs](../documentatie/NFR-2.2-responstijden-
 `GET /api/v1/metrics/performance` (v2 bij Api:Version=v2) ondersteunt inclusieve `from`/`to` met offsets, `page` (standaard 1) en `size` (standaard 50, maximaal 200). Alleen root met een actieve API_KEY en de scope `metrics/GET` of een passende wildcard krijgt toegang. De response toont de paginagegevens en of de periode door de bewaartermijn van 30 dagen is begrensd. Beide Docker-slotvolumes zijn als leesbron beschikbaar via een read-only peermontage.
 
 Iedere afgeronde meting strikt boven 300 ms geeft eenmaal een veilige JSON-consolemelding met code `slow_request`. Precies 300 ms niet. Notificatiefouten geven code `performance_notification_failed` (2303). Zie [gebruik in Bruno/Swagger, foutcodes en testbewijs](../documentatie/NFR-2.3-metingen-raadplegen-en-melden.md).
+
+
+## Monitoringtests NFR 2.4
+
+De gecombineerde scenariotests toetsen de registratie, raadpleging en consolemelding samen met gecontroleerde tellers onder, exact op en boven 300 ms. Ook trage weigeringen/fouten, inclusieve periodegrenzen, offsets en ongeldige filters zijn gedekt. De volledige run telt 136 geslaagde tests, inclusief de tijdelijke PostgreSQL-systeemtest. Zie [testmatrix, beperkingen en bewijs](../documentatie/NFR-2.4-performance-monitoring-tests.md). 

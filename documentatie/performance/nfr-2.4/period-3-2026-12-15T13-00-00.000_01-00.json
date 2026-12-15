@@ -1,0 +1,65 @@
+{
+  "from": "2026-12-15T13:00:00.000\u002B01:00",
+  "to": "2026-12-15T13:00:00.002\u002B01:00",
+  "expected": 3,
+  "response": {
+    "data": [
+      {
+        "instance_id": "fixture",
+        "request_id": "717e3eb26d184ed59f08371c5fb973fb",
+        "started_at_utc": "2026-12-15T12:00:00.000Z",
+        "timestamp": "2026-12-15T12:00:00.000Z",
+        "http_method": "GET",
+        "endpoint": "/api/v2/items",
+        "status_code": 200,
+        "outcome": "request_completed",
+        "elapsed_ticks": 300000000,
+        "timestamp_frequency": 1000000000,
+        "duration_ms": 300,
+        "is_slow": false,
+        "schema_version": "1.0",
+        "threshold_ms": 300
+      },
+      {
+        "instance_id": "fixture",
+        "request_id": "92dd948e9ff148ecb9459397bb3db3ed",
+        "started_at_utc": "2026-12-15T12:00:00.001Z",
+        "timestamp": "2026-12-15T12:00:00.001Z",
+        "http_method": "GET",
+        "endpoint": "/api/v2/items",
+        "status_code": 200,
+        "outcome": "request_completed",
+        "elapsed_ticks": 300000000,
+        "timestamp_frequency": 1000000000,
+        "duration_ms": 300,
+        "is_slow": false,
+        "schema_version": "1.0",
+        "threshold_ms": 300
+      },
+      {
+        "instance_id": "fixture",
+        "request_id": "be28f57c8f774c9e952a48e40154cf61",
+        "started_at_utc": "2026-12-15T12:00:00.002Z",
+        "timestamp": "2026-12-15T12:00:00.002Z",
+        "http_method": "GET",
+        "endpoint": "/api/v2/items",
+        "status_code": 200,
+        "outcome": "request_completed",
+        "elapsed_ticks": 300000001,
+        "timestamp_frequency": 1000000000,
+        "duration_ms": 300.000001,
+        "is_slow": true,
+        "schema_version": "1.0",
+        "threshold_ms": 300
+      }
+    ],
+    "page": 1,
+    "size": 200,
+    "total_count": 3,
+    "total_pages": 1,
+    "requested_from": "2026-12-15T12:00:00\u002B00:00",
+    "requested_to": "2026-12-15T12:00:00.002\u002B00:00",
+    "retention_cutoff_utc": "2026-11-15T12:00:01\u002B00:00",
+    "period_truncated_by_retention": false
+  }
+}
