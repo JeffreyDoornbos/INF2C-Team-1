@@ -145,3 +145,8 @@ Testen: `dotnet test tests/CargoHub.AccessLog.Tests/CargoHub.AccessLog.Tests.csp
 ## Audit-autorisatietests NFR 3.5
 
 Voer vanuit de repository-root `bash tests/CargoHub.AccessLog.Tests/run-audit-system-tests.sh` uit met Docker gestart. Dit start een eigen tijdelijke PostgreSQL-server, draait de volledige suite en ruimt de testcontainer op. De systeemtest gebruikt de echte API-opstartcode met fictieve accounts en controleert twintig HTTP-scenario's en de bijbehorende access-records. Zonder expliciete testdatabase wordt die ene systeemtest overgeslagen bij een gewone dotnet test. Zie [testmatrix, resultaat en bewijs](../documentatie/NFR-3.5-audit-autorisatie-tests.md).
+
+
+## Meetdefinitie performance NFR 2.1
+
+De [meetdefinitie en het meldingsbeleid](../documentatie/NFR-2.1-meetdefinitie-en-meldingsbeleid.md) leggen vast hoe responstijden worden gemeten, welke gegevens worden bewaard en wie ze mag lezen. Alleen strikt langer dan 300 ms geeft een overschrijdingsmelding; precies 300 ms niet. Fouten en API-monitoringroutes tellen mee. De afgestemde keuzes zijn root-only inzage, 30 dagen bewaren en een veilige consolemelding per overschrijding. #102 legt het contract vast; performance-opslag, raadpleging en meldingen zijn hiermee nog niet geïmplementeerd.
