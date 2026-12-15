@@ -320,7 +320,3 @@ Daarnaast zijn de CLI-migratie, herhaalde migratie, rollback, back-upherstel en 
 De implementatie is uitgebreid om expliciet goedgekeurde lokale en centrale databases te ondersteunen. Ook zijn de benodigde aanpassingen voor de bestaande Docker-deploymentomgeving voorbereid, waarbij rekening is gehouden met het veilig uitvoeren van de eerste encryptiemigratie.
 
 Hiermee is aangetoond dat de geïmplementeerde beveiligingsmaatregelen binnen de geteste scenario's functioneren zonder de bestaande API-functionaliteit te verstoren.
-
-Alle zes subtaken van NFR-5 zijn technisch geïmplementeerd en lokaal getest. De lokale ontwikkel- en testwerkzaamheden zijn hiermee afgerond.
-
-De implementatie vormt een technische bijdrage aan GDPR-naleving. Definitieve acceptatie voor de centrale omgeving is afhankelijk van de gezamenlijke code-review, veilige configuratie van encryptiesleutels, daadwerkelijke VPS-migratie en verificatie van de deploymentprocedure.

@@ -85,6 +85,8 @@ builder.Services.AddAuthentication(ApiKeyAuthenticationHandler.SchemeName)
 builder.Services.AddAuthorization(options => options.AddPolicy(AccessRules.Policy,
         policy => policy.RequireAuthenticatedUser().AddRequirements(new CargoHubAccessRequirement())));
 builder.Services.AddSingleton<IAuthorizationHandler, CargoHubAccessHandler>();
+// NFR-4: Register resource protection.
+builder.Services.AddResourceProtection(builder.Configuration);
 // NFR-5: Register encryption and email hashing together.
 if (builder.Configuration.GetValue<bool>("Encryption:Enabled"))
 {
@@ -204,7 +206,10 @@ app.Use(async (context, next) =>
 app.UseExceptionHandler();
 
 // Authentication and authorization.
+// NFR-4: Protect authentication first, then count authenticated API keys.
+app.UseResourceProtectionIngress();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers().RequireAuthorization(AccessRules.Policy);
 // Public liveness check.
