@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 namespace CargoHub.Api.Performance;
 
 public sealed partial class PerformanceMiddleware(RequestDelegate next, TimeProvider clock,
-    DailyPerformanceLogWriter writer, IOptions<PerformanceOptions> options, IConfiguration configuration)
+    DailyPerformanceLogWriter writer, IOptions<PerformanceOptions> options, IConfiguration configuration, ISlowRequestNotifier notifier)
 {
     private static readonly object Recorded = new();
     public async Task InvokeAsync(HttpContext context)
@@ -29,6 +29,7 @@ public sealed partial class PerformanceMiddleware(RequestDelegate next, TimeProv
                 end.Timestamp, method, timing.Endpoint ?? route, end.StatusCode, end.Outcome, end.Ticks, end.Frequency,
                 end.DurationMs, PerformanceClassifier.IsSlow(end.Ticks, end.Frequency));
             await writer.WriteAsync(record);
+            if (record.IsSlow) await notifier.NotifyAsync(record);
         });
         // Registered before routing; observe the selected original endpoint before error re-execution clears it.
         context.Response.OnStarting(() => { route ??= Template(context); return Task.CompletedTask; });

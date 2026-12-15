@@ -157,3 +157,10 @@ De [meetdefinitie en het meldingsbeleid](../documentatie/NFR-2.1-meetdefinitie-e
 De API schrijft per gemeten request naar `Logs/Performance/performance-dd-MM-yyyy.log`. UTC-tijd, methode, routetemplate, oorspronkelijke tellerwaarden en duur zijn opgenomen; alleen strikt langer dan 300 ms geeft `is_slow: true`. Performance begint vóór routing en deelt een veilige request-ID en eindmeting met auditlogging. Fouten en monitoringroutes tellen mee. Gevoelige requestinhoud en accountgegevens worden niet opgeslagen. De registratie bewaart gegevens 30 dagen met een onderhoudstaak; codes 2301 en 2302 melden schrijf- en opschoonfouten veilig.
 
 Zie [werking, configuratie en testbewijs](../documentatie/NFR-2.2-responstijden-registratie.md). Raadpleging en meldingen bij trage requests volgen in #104; deze wijziging voegt nog geen performance-endpoint toe.
+
+
+## Performance raadplegen en melden NFR 2.3
+
+`GET /api/v1/metrics/performance` (v2 bij Api:Version=v2) ondersteunt inclusieve `from`/`to` met offsets, `page` (standaard 1) en `size` (standaard 50, maximaal 200). Alleen root met een actieve API_KEY en de scope `metrics/GET` of een passende wildcard krijgt toegang. De response toont de paginagegevens en of de periode door de bewaartermijn van 30 dagen is begrensd. Beide Docker-slotvolumes zijn als leesbron beschikbaar via een read-only peermontage.
+
+Iedere afgeronde meting strikt boven 300 ms geeft eenmaal een veilige JSON-consolemelding met code `slow_request`. Precies 300 ms niet. Notificatiefouten geven code `performance_notification_failed` (2303). Zie [gebruik in Bruno/Swagger, foutcodes en testbewijs](../documentatie/NFR-2.3-metingen-raadplegen-en-melden.md).

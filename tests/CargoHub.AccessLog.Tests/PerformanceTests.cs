@@ -198,6 +198,23 @@ public sealed class PerformanceTests
         Assert.Empty(Directory.GetFiles(directory,"*.tmp"));
     }
 
+    [Fact]
+    public async Task MiddlewareEmitsOneNotificationForEachSlowRequestOnly()
+    {
+        using var output=new StringWriter();
+        await using(var h=await Host.Start(notificationOutput:output,duplicate:true))
+        {
+            foreach(var ticks in new long[]{299999999,300000000,300000001,301000000})
+            { using var response=await h.Client.GetAsync("/api/v2/timed/"+ticks);response.EnsureSuccessStatusCode(); }
+            Assert.Equal(4,(await h.Rows("performance",4)).Count);
+        }
+        var lines=output.ToString().Split('\n',StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(2,lines.Length);
+        var rows=lines.Select(l=>JsonDocument.Parse(l).RootElement.Clone()).ToArray();
+        Assert.Equal(2,rows.Select(r=>r.GetProperty("request_id").GetString()).Distinct().Count());
+        Assert.All(rows,r=>Assert.Equal("slow_request",r.GetProperty("code").GetString()));
+    }
+
     private sealed class Clock : TimeProvider
     {
         private long ticks;
@@ -217,7 +234,7 @@ public sealed class PerformanceTests
         public WebApplication App=>app;
         public HttpClient Client=>client;
         public Clock Clock=>clock;
-        public static async Task<Host> Start(bool failAudit=false,bool duplicate=false,long routingTicks=0)
+        public static async Task<Host> Start(bool failAudit=false,bool duplicate=false,long routingTicks=0,TextWriter? notificationOutput=null)
         {
             var folder=Path.Combine(Path.GetTempPath(),"performance-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);
             var audit=Path.Combine(folder,"access");if(failAudit) File.WriteAllText(audit,"blocked");
@@ -227,6 +244,7 @@ public sealed class PerformanceTests
             var clock=new Clock();b.Services.AddSingleton<TimeProvider>(clock);
             b.Services.Configure<AccessLogOptions>(o=>o.Directory=audit);
             b.Services.Configure<PerformanceOptions>(o=>o.Directory=Path.Combine(folder,"performance"));
+            b.Services.AddSingleton<ISlowRequestNotifier>(sp=>new ConsoleSlowRequestNotifier(notificationOutput??Console.Out,sp.GetRequiredService<ILogger<ConsoleSlowRequestNotifier>>()));
             b.Services.AddSingleton<DailyAccessLogWriter>();b.Services.AddSingleton<DailyPerformanceLogWriter>();
             b.Services.AddSingleton<ILogger<DailyAccessLogWriter>>(new AuditAlert(clock));
             var app=b.Build();app.UseMiddleware<PerformanceMiddleware>();

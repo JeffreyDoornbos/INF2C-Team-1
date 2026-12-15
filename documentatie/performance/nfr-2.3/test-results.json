@@ -1,0 +1,582 @@
+{
+  "checked_on": "2026-12-15",
+  "source_trx_sha256": "4c8d65eac2f5f48ff3488c75bbbb7929bda1f67eec8448e0042c8bdb8a8e2b08",
+  "baseline": "d699ce5",
+  "total": 114,
+  "passed": 114,
+  "failed": 0,
+  "skipped": 0,
+  "scope": "Performance query, explicit metrics/GET and wildcard root authorization, inclusivity, retention and safe per-request console notifications. Actual Program.cs/PostgreSQL test uses EnsureCreated, not migration/encryption assurance.",
+  "tests": [
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.InvalidQueriesFail(query: \"from=2026-12-01T00:00:00Z&to=2026-12-01T12:00:00Z&\"\u00b7\u00b7\u00b7)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1103478"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.RealApiKeyHandlerAndCentralPolicyProtectAudit(key: \"admin-test-key\", expected: 403)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1178979"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.ErrorsAreMeasured(status: 401, outcome: \"authentication_failed\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0717822"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.CorruptOrUnapprovedRecordsFailClosedWithoutEcho(contents: \"{\\\"password\\\":\\\"DO_NOT_RETURN\\\"}\\n\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.1581198"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.ExceptionAfterHeaders_IsAbortedWithActual200",
+      "outcome": "Passed",
+      "duration": "00:00:00.1486827"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.HttpStatus_IsRecordedOnceWithUnknownIdentity(status: 503, eventName: \"request_failed\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0578501"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.ErrorsAreMeasured(status: 200, outcome: \"request_completed\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.5568013"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.MonitoringIsIncludedWithoutRecordingSwagger(path: \"/outside\", included: False)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1534569"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.InvalidQueriesFail(query: \"\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.1071497"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.HttpStatus_IsRecordedOnceWithUnknownIdentity(status: 400, eventName: \"request_completed\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.1037589"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.HttpStatus_IsRecordedOnceWithUnknownIdentity(status: 409, eventName: \"request_completed\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0693714"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.ControlledDurationIsStoredAndSharesAuditIdentity(ticks: 300000001, slow: True)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1020756"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.InclusiveUtcPeriodMergesSlotsAndPaginatesInStableOrder",
+      "outcome": "Passed",
+      "duration": "00:00:00.1034138"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.RealApiKeyHandlerAndCentralPolicyProtectAudit(key: \"root-test-key\", expected: 200)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1349233"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.MissingDaysAreEmptyButMissingPeerFailsClosed",
+      "outcome": "Passed",
+      "duration": "00:00:00.1513934"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PrivacyLoggerTests.FreeTextExceptionsScopesAndCategories_AreNeverRendered(secret: \"person@example.invalid\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0001282"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.AbortedResponseIsNotSuccessful(headers: True)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0770646"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.InvalidQueriesFail(query: \"from=2026-12-01T00:00:00Z&to=2026-12-01T12:00:00Z&\"\u00b7\u00b7\u00b7)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0920605"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.UnwritableStorage_AlertsWithoutChangingResponse_AndRecovers",
+      "outcome": "Passed",
+      "duration": "00:00:00.1052304"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.MonitoringIsIncludedWithoutRecordingSwagger(path: \"/api/v2/metrics/performance\", included: True)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1279913"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.MonitoringIsIncludedWithoutRecordingSwagger(path: \"/api/v2/access/audits\", included: True)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0889339"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.InvalidQueriesReturn400(query: \"from=2026-12-01T00:00:00Z&to=2026-12-02T23:59:59Z&\"\u00b7\u00b7\u00b7)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0904782"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.RealApiKeyHandlerAndCentralPolicyProtectAudit(key: \"user-test-key\", expected: 403)",
+      "outcome": "Passed",
+      "duration": "00:00:00.6573864"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.ActualKeyHandlerAndPolicyProtectMetrics(key: \"revoked\", expected: 401)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1148902"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.HttpStatus_IsRecordedOnceWithUnknownIdentity(status: 401, eventName: \"authentication_failed\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0965046"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditSystemTests.ActualProgramAndPostgreSqlProtectAuditAndLogEveryAttempt",
+      "outcome": "Passed",
+      "duration": "00:00:03.7769341"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.HttpStatus_IsRecordedOnceWithUnknownIdentity(status: 200, eventName: \"request_completed\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0702554"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.Abort_IsRecordedWithNullOrAlreadySentStatus(sendHeaders: False)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0747131"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.UnhandledExceptionUsesFinal500",
+      "outcome": "Passed",
+      "duration": "00:00:00.1038369"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.UnsupportedMethod_Is405WithUnknownEndpoint",
+      "outcome": "Passed",
+      "duration": "00:00:00.0541465"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.ExcludedPaths_AreNotRecorded_AndUnsupportedVersionIsRecorded",
+      "outcome": "Passed",
+      "duration": "00:00:00.1023908"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.VerifiedIdentity_UsesInternalIdAndSortedUniqueRoles",
+      "outcome": "Passed",
+      "duration": "00:00:00.1126268"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.InvalidQueriesReturn400(query: \"from=2026-12-01T00:00:00Z&to=2026-12-02T23:59:59Z&\"\u00b7\u00b7\u00b7)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1408026"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.PerformanceIncludesPreRoutingWorkWhileAuditKeepsItsOwnStart",
+      "outcome": "Passed",
+      "duration": "00:00:00.1099735"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.InvalidQueriesFail(query: \"from=2026-12-02T00:00:00Z&to=2026-12-01T00:00:00Z\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.1277629"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.OnlyVerifiedRootCanRead(role: \"user\", expected: 403)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0716870"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.InternalReentry_DoesNotDuplicateRecord",
+      "outcome": "Passed",
+      "duration": "00:00:00.0505491"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.ActualKeyHandlerAndPolicyProtectMetrics(key: null, expected: 401)",
+      "outcome": "Passed",
+      "duration": "00:00:01.1768778"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.ActualKeyHandlerAndPolicyProtectMetrics(key: \"user\", expected: 403)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0924944"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.ActualKeyHandlerAndPolicyProtectMetrics(key: \"root\", expected: 200)",
+      "outcome": "Passed",
+      "duration": "00:00:00.2070900"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.StrictThresholdUsesRawCounterWithoutOverflow(ticks: 300000001, expected: True)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0003694"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.InvalidQueriesFail(query: \"from=2026-12-01T00:00:00Z&to=2026-12-01T12:00:00Z&\"\u00b7\u00b7\u00b7)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1536615"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.CorruptOrUnapprovedRecordsFailClosedWithoutEcho(contents: \"{\\\"partial\\\":\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.5571374"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.RetentionKeepsExactCutoffAndLeavesAuditFilesAlone",
+      "outcome": "Passed",
+      "duration": "00:00:00.0880542"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.InvalidMetadataAndBrokenOutputAreSafeFailures",
+      "outcome": "Passed",
+      "duration": "00:00:00.0013133"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.SecretsAndPiiNeverEnterPerformanceRecord",
+      "outcome": "Passed",
+      "duration": "00:00:00.1416876"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.InvalidQueriesReturn400(query: \"from=2026-12-01T00:00:00Z&to=2026-12-02T23:59:59Z&\"\u00b7\u00b7\u00b7)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1375355"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.InvalidQueriesReturn400(query: \"from=2026-12-01T00:00:00&to=2026-12-02T00:00:00Z\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.1081672"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PrivacyLoggerTests.FreeTextExceptionsScopesAndCategories_AreNeverRendered(secret: \"password=FAKE_PASSWORD_789\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0016663"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PrivacyLoggerTests.FreeTextExceptionsScopesAndCategories_AreNeverRendered(secret: \"Street 42, fictional-person\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0667886"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.RealClientDisconnect_IsRecordedEvenWhenTheHandlerIsCancelled(sendHeaders: True)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1747365"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.ErrorsAreMeasured(status: 500, outcome: \"request_failed\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.1097610"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.InvalidQueriesFail(query: \"from=invalid&to=invalid\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0896631"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.SecretsInHeadersQueryBodyAndUnmatchedPath_AreNotWritten",
+      "outcome": "Passed",
+      "duration": "00:00:00.0536717"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.DuplicateMiddlewareDoesNotDuplicateMeasurement",
+      "outcome": "Passed",
+      "duration": "00:00:00.0658081"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.ParallelRequests_CreateCompleteUniqueJsonLines",
+      "outcome": "Passed",
+      "duration": "00:00:00.5563037"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.RealApiKeyHandlerAndCentralPolicyProtectAudit(key: \"limited-root-key\", expected: 403)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1367062"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.InvalidQueriesReturn400(query: \"from=2026-12-01&to=2026-12-02\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.1386634"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.RealClientDisconnect_IsRecordedEvenWhenTheHandlerIsCancelled(sendHeaders: False)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1208633"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.MonitoringIsIncludedWithoutRecordingSwagger(path: \"/api/v2/swagger/index.html\", included: False)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1861715"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.RetentionPreservesCorruptOriginalAndReportsFailure(invalidUtf8: True)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0404656"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.HttpStatus_IsRecordedOnceWithUnknownIdentity(status: 201, eventName: \"request_completed\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0449381"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.NotifierUsesExactThresholdAndSafeFieldSelection(ticks: 299999999, expected: False)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0000705"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.StrictThresholdUsesRawCounterWithoutOverflow(ticks: 300000000, expected: False)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0258534"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.ErrorsAreMeasured(status: 403, outcome: \"authorization_denied\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0728780"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.HttpStatus_IsRecordedOnceWithUnknownIdentity(status: 403, eventName: \"authorization_denied\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0682628"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.InvalidQueriesReturn400(query: \"from=2026-12-01T00:00:00Z&to=2026-12-02T23:59:59Z&\"\u00b7\u00b7\u00b7)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1044571"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.StrictThresholdUsesRawCounterWithoutOverflow(ticks: 9223372036854775807, expected: True)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0000032"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.Rotation_UsesUtcEndDate_AndRestartAppendsWithoutLoss",
+      "outcome": "Passed",
+      "duration": "00:00:00.1722040"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.ByteScanLimitIsEnforced",
+      "outcome": "Passed",
+      "duration": "00:00:00.1118190"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.IncompleteTail_IsNotSilentlyJoinedOrOverwritten",
+      "outcome": "Passed",
+      "duration": "00:00:00.0513469"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.ActualKeyHandlerAndPolicyProtectMetrics(key: \"admin\", expected: 403)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1387765"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.MonitoringIsIncludedWithoutRecordingSwagger(path: \"/api/v99/unknown\", included: True)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1962799"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.RealApiKeyHandlerAndCentralPolicyProtectAudit(key: null, expected: 401)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1882832"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PrivacyLoggerTests.FreeTextExceptionsScopesAndCategories_AreNeverRendered(secret: \"Bearer FAKE_TOKEN_456\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0000563"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.OnlyVerifiedRootCanRead(role: \"admin\", expected: 403)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0676855"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.ControlledDurationIsStoredAndSharesAuditIdentity(ticks: 300000000, slow: False)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0518932"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PrivacyLoggerTests.FreeTextExceptionsScopesAndCategories_AreNeverRendered(secret: \"secret\\r\\nFORGED_LOG_LINE\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0183654"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.StrictThresholdUsesRawCounterWithoutOverflow(ticks: 299999999, expected: False)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0000208"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.InvalidQueriesFail(query: \"from=2026-12-01T00:00:00Z&to=2026-12-01T12:00:00Z&\"\u00b7\u00b7\u00b7)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1340797"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.HttpStatus_IsRecordedOnceWithUnknownIdentity(status: 429, eventName: \"request_completed\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0369785"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.ActualKeyHandlerAndPolicyProtectMetrics(key: \"limited\", expected: 403)",
+      "outcome": "Passed",
+      "duration": "00:00:00.3140065"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.InvalidQueriesReturn400(query: \"\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0782901"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PrivacyLoggerTests.FreeTextExceptionsScopesAndCategories_AreNeverRendered(secret: \"API_KEY=FAKE_KEY_123\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0000408"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.InvalidQueriesReturn400(query: \"from=2026-01-01T00:00:00Z&to=2026-12-02T00:00:00Z\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.1185593"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.MonitoringIsIncludedWithoutRecordingSwagger(path: \"/health/ready\", included: True)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1256299"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.ControlledDurationIsStoredAndSharesAuditIdentity(ticks: 299999999, slow: False)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0547185"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.UnhandledException_RecordsActual500WithoutExceptionText",
+      "outcome": "Passed",
+      "duration": "00:00:00.0629108"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.ActualKeyHandlerAndPolicyProtectMetrics(key: \"unknown\", expected: 401)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1205081"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.Abort_IsRecordedWithNullOrAlreadySentStatus(sendHeaders: True)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0553832"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.NotifierUsesExactThresholdAndSafeFieldSelection(ticks: 300000001, expected: True)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0005558"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.StrictThresholdUsesRawCounterWithoutOverflow(ticks: 0, expected: False)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0000152"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.RoleHeaderAndAnonymousRoleClaimDoNotAuthorize",
+      "outcome": "Passed",
+      "duration": "00:00:00.0725620"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.RetentionPreservesCorruptOriginalAndReportsFailure(invalidUtf8: False)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0703901"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.ErrorsAreMeasured(status: 404, outcome: \"request_completed\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0797330"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PrivacyLoggerTests.StorageFailure_PreservesSafeOperationalCode",
+      "outcome": "Passed",
+      "duration": "00:00:00.0006283"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.UnapprovedFieldsAndInconsistentThresholdFailWithoutEcho",
+      "outcome": "Passed",
+      "duration": "00:00:00.1106704"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.InclusiveOffsetsAndPagesMergeBothSources",
+      "outcome": "Passed",
+      "duration": "00:00:00.1695163"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.MiddlewareEmitsOneNotificationForEachSlowRequestOnly",
+      "outcome": "Passed",
+      "duration": "00:00:00.1183539"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.OnlyVerifiedRootCanRead(role: null, expected: 401)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0659460"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.MonitoringIsIncludedWithoutRecordingSwagger(path: \"/api/v2/health\", included: True)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0711590"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.InvalidQueriesReturn400(query: \"from=2026-12-01T00:00:00Z&to=2026-12-02T23:59:59Z&\"\u00b7\u00b7\u00b7)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0775141"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.AuditWriteFailureOverheadIsNotCounted",
+      "outcome": "Passed",
+      "duration": "00:00:00.1415009"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.InvalidQueriesReturn400(query: \"from=2026-12-03T00:00:00Z&to=2026-12-02T00:00:00Z\")",
+      "outcome": "Passed",
+      "duration": "00:00:00.0760120"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.EmptyPeriodReturnsMetadata",
+      "outcome": "Passed",
+      "duration": "00:00:00.0646481"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.MissingPeerIsUnavailableRatherThanIncompleteSuccess",
+      "outcome": "Passed",
+      "duration": "00:00:00.0640300"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.StrictThresholdUsesRawCounterWithoutOverflow(ticks: 300001000, expected: True)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0000044"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.RealApiKeyHandlerAndCentralPolicyProtectAudit(key: \"revoked-root-key\", expected: 401)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1287341"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.RetentionCutoffIsInclusiveAndTruncationIsVisible",
+      "outcome": "Passed",
+      "duration": "00:00:00.0987158"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceTests.AbortedResponseIsNotSuccessful(headers: False)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0709507"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.OnlyVerifiedRootCanRead(role: \"root\", expected: 200)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0733937"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AccessLogTests.UnauthenticatedClaims_AreNotTrusted",
+      "outcome": "Passed",
+      "duration": "00:00:00.1133870"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.AuditTests.RealApiKeyHandlerAndCentralPolicyProtectAudit(key: \"unknown-key\", expected: 401)",
+      "outcome": "Passed",
+      "duration": "00:00:00.1387098"
+    },
+    {
+      "name": "CargoHub.AccessLog.Tests.PerformanceQueryTests.NotifierUsesExactThresholdAndSafeFieldSelection(ticks: 300000000, expected: False)",
+      "outcome": "Passed",
+      "duration": "00:00:00.0015414"
+    }
+  ]
+}

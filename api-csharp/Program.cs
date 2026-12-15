@@ -136,9 +136,11 @@ builder.Services.AddHostedService<BlockageDetectionWorker>();
 builder.Services.AddSingleton<DailyAccessLogWriter>();
 builder.Services.AddOptions<PerformanceOptions>()
     .Bind(builder.Configuration.GetSection("Performance"))
-    .Validate(o => !string.IsNullOrWhiteSpace(o.Directory) && System.Text.RegularExpressions.Regex.IsMatch(o.InstanceId ?? "", @"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z"), "Configure a performance directory and safe instance label.")
+    .Validate(o => !string.IsNullOrWhiteSpace(o.Directory) && o.AdditionalDirectories is { Length: <= 8 } && o.AdditionalDirectories.All(p => !string.IsNullOrWhiteSpace(p)) && System.Text.RegularExpressions.Regex.IsMatch(o.InstanceId ?? "", @"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z"), "Configure a performance directory and safe instance label.")
     .ValidateOnStart();
 builder.Services.AddSingleton<DailyPerformanceLogWriter>();
+builder.Services.AddSingleton<PerformanceLogReader>();
+builder.Services.AddSingleton<ISlowRequestNotifier, ConsoleSlowRequestNotifier>();
 builder.Services.AddHostedService<PerformanceRetentionWorker>();
 builder.Services.AddOptions<AuditOptions>()
     .Bind(builder.Configuration.GetSection("Audit"))

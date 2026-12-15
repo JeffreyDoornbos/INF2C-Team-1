@@ -1,0 +1,738 @@
+{
+  "checked_at_utc": "2026-12-15T19:35:58.180726+00:00",
+  "outcome": "passed",
+  "database": "isolated PostgreSQL current model via EnsureCreated; not migration history",
+  "scenarios": [
+    {
+      "scenario": "missing-key",
+      "status": 401,
+      "passed": true
+    },
+    {
+      "scenario": "unknown-key",
+      "status": 401,
+      "passed": true
+    },
+    {
+      "scenario": "revoked-key",
+      "status": 401,
+      "passed": true
+    },
+    {
+      "scenario": "inactive-account",
+      "status": 401,
+      "passed": true
+    },
+    {
+      "scenario": "admin-with-wildcard-and-forged-role-header",
+      "status": 403,
+      "passed": true
+    },
+    {
+      "scenario": "user-with-wildcard-and-forged-role-header",
+      "status": 403,
+      "passed": true
+    },
+    {
+      "scenario": "root-without-access-scope",
+      "status": 403,
+      "passed": true
+    },
+    {
+      "scenario": "root-first-page",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "scenario": "root-last-page",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "scenario": "root-wildcard",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "scenario": "invalid-period-root",
+      "status": 400,
+      "passed": true
+    },
+    {
+      "scenario": "invalid-period-anonymous-still-401",
+      "status": 401,
+      "passed": true
+    },
+    {
+      "scenario": "inclusive-exact-instant",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "scenario": "missing-day-file",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "scenario": "missing-local-day-retains-peer-records",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "scenario": "corrupt-history-anonymous-still-401",
+      "status": 401,
+      "passed": true
+    },
+    {
+      "scenario": "corrupt-history-admin-still-403",
+      "status": 403,
+      "passed": true
+    },
+    {
+      "scenario": "corrupt-history-root-503",
+      "status": 503,
+      "passed": true
+    },
+    {
+      "scenario": "missing-peer-root-503",
+      "status": 503,
+      "passed": true
+    },
+    {
+      "scenario": "revocation-effective-next-request",
+      "status": 401,
+      "passed": true
+    }
+  ],
+  "audited_attempts": 20,
+  "audit_records": 20,
+  "known_and_unknown_account_ids_verified": true,
+  "secrets_absent_from_access_logs": true,
+  "records": [
+    {
+      "timestamp": "2026-12-15T19:35:57.450Z",
+      "request_id": "fdea75191d014ad7a68a6c0cd21e6411",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": -1,
+      "roles": [
+        "undefined"
+      ],
+      "status_code": 401,
+      "event": "authentication_failed",
+      "duration_ms": 14.319,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.655Z",
+      "request_id": "42210db1281548048387af822b4d9033",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": -1,
+      "roles": [
+        "undefined"
+      ],
+      "status_code": 401,
+      "event": "authentication_failed",
+      "duration_ms": 187.952,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.690Z",
+      "request_id": "cc667fe804ee4b17a7af57d44c8d6186",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": -1,
+      "roles": [
+        "undefined"
+      ],
+      "status_code": 401,
+      "event": "authentication_failed",
+      "duration_ms": 23.032,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.707Z",
+      "request_id": "ab3cf27c82c44ec7ba30a3f794591b20",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": -1,
+      "roles": [
+        "undefined"
+      ],
+      "status_code": 401,
+      "event": "authentication_failed",
+      "duration_ms": 14.826,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.748Z",
+      "request_id": "daf5eaac16164baf981dcc52ee126053",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": "2",
+      "roles": [
+        "admin"
+      ],
+      "status_code": 403,
+      "event": "authorization_denied",
+      "duration_ms": 35.299,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.760Z",
+      "request_id": "845963ae37194e2a9328aba5da955a2b",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": "3",
+      "roles": [
+        "user"
+      ],
+      "status_code": 403,
+      "event": "authorization_denied",
+      "duration_ms": 8.773,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.771Z",
+      "request_id": "551148aa59bb432c853db88701aa5398",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": "1",
+      "roles": [
+        "root"
+      ],
+      "status_code": 403,
+      "event": "authorization_denied",
+      "duration_ms": 9.589,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.823Z",
+      "request_id": "b2e11b4b80a748f0921e43de232dad7a",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": "1",
+      "roles": [
+        "root"
+      ],
+      "status_code": 200,
+      "event": "request_completed",
+      "duration_ms": 51.515,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.852Z",
+      "request_id": "a18bbc070c1848be817cf596d0468a2e",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": "1",
+      "roles": [
+        "root"
+      ],
+      "status_code": 200,
+      "event": "request_completed",
+      "duration_ms": 18.556,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.864Z",
+      "request_id": "60debc4e1796444eadefdbfe4ab9514a",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": "1",
+      "roles": [
+        "root"
+      ],
+      "status_code": 200,
+      "event": "request_completed",
+      "duration_ms": 9.24,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.878Z",
+      "request_id": "7ec1852e05e94e65b469235dd1654b3d",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": "1",
+      "roles": [
+        "root"
+      ],
+      "status_code": 400,
+      "event": "request_completed",
+      "duration_ms": 13.047,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.879Z",
+      "request_id": "ee694b2d50cd4bf39381277b123ef3c1",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": -1,
+      "roles": [
+        "undefined"
+      ],
+      "status_code": 401,
+      "event": "authentication_failed",
+      "duration_ms": 0.195,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.891Z",
+      "request_id": "1f103511dbc3420888dbacd4cad9e86e",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": "1",
+      "roles": [
+        "root"
+      ],
+      "status_code": 200,
+      "event": "request_completed",
+      "duration_ms": 11.678,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.915Z",
+      "request_id": "f88199db295c4778843922500aebd44e",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": "1",
+      "roles": [
+        "root"
+      ],
+      "status_code": 200,
+      "event": "request_completed",
+      "duration_ms": 22.93,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.941Z",
+      "request_id": "fadf558049714fe38180568322066667",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": "1",
+      "roles": [
+        "root"
+      ],
+      "status_code": 200,
+      "event": "request_completed",
+      "duration_ms": 11.426,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.942Z",
+      "request_id": "7abb82809f23424d95803ecfa876f699",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": -1,
+      "roles": [
+        "undefined"
+      ],
+      "status_code": 401,
+      "event": "authentication_failed",
+      "duration_ms": 0.184,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.953Z",
+      "request_id": "902ef343ddd64144ad59e6dd93e7384a",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": "2",
+      "roles": [
+        "admin"
+      ],
+      "status_code": 403,
+      "event": "authorization_denied",
+      "duration_ms": 10.519,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.967Z",
+      "request_id": "c4ff660e2ed047ff8dde76301f96c4a5",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": "1",
+      "roles": [
+        "root"
+      ],
+      "status_code": 503,
+      "event": "request_failed",
+      "duration_ms": 10.687,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:57.982Z",
+      "request_id": "aa1655d16a5b40e3b2107d8b5127928f",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": "1",
+      "roles": [
+        "root"
+      ],
+      "status_code": 503,
+      "event": "request_failed",
+      "duration_ms": 13.315,
+      "schema_version": "1.0"
+    },
+    {
+      "timestamp": "2026-12-15T19:35:58.119Z",
+      "request_id": "443da1faf3d34bc68711efb4cb62cb4a",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "account_id": -1,
+      "roles": [
+        "undefined"
+      ],
+      "status_code": 401,
+      "event": "authentication_failed",
+      "duration_ms": 17.044,
+      "schema_version": "1.0"
+    }
+  ],
+  "metrics_scenarios": [
+    {
+      "scenario": "root-metrics",
+      "status": 200,
+      "passed": true
+    },
+    {
+      "scenario": "admin-metrics",
+      "status": 403,
+      "passed": true
+    },
+    {
+      "scenario": "missing-key-metrics",
+      "status": 401,
+      "passed": true
+    },
+    {
+      "scenario": "limited-root-metrics",
+      "status": 403,
+      "passed": true
+    }
+  ],
+  "performance_records_verified": 20,
+  "performance_records": [
+    {
+      "instance_id": "system-test",
+      "request_id": "fdea75191d014ad7a68a6c0cd21e6411",
+      "started_at_utc": "2026-12-15T19:35:57.434Z",
+      "timestamp": "2026-12-15T19:35:57.450Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 401,
+      "outcome": "authentication_failed",
+      "elapsed_ticks": 15969125,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 15.969125,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "42210db1281548048387af822b4d9033",
+      "started_at_utc": "2026-12-15T19:35:57.466Z",
+      "timestamp": "2026-12-15T19:35:57.655Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 401,
+      "outcome": "authentication_failed",
+      "elapsed_ticks": 189733875,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 189.733875,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "cc667fe804ee4b17a7af57d44c8d6186",
+      "started_at_utc": "2026-12-15T19:35:57.667Z",
+      "timestamp": "2026-12-15T19:35:57.690Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 401,
+      "outcome": "authentication_failed",
+      "elapsed_ticks": 23056333,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 23.056333,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "ab3cf27c82c44ec7ba30a3f794591b20",
+      "started_at_utc": "2026-12-15T19:35:57.692Z",
+      "timestamp": "2026-12-15T19:35:57.707Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 401,
+      "outcome": "authentication_failed",
+      "elapsed_ticks": 14859583,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 14.859583,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "daf5eaac16164baf981dcc52ee126053",
+      "started_at_utc": "2026-12-15T19:35:57.712Z",
+      "timestamp": "2026-12-15T19:35:57.748Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 403,
+      "outcome": "authorization_denied",
+      "elapsed_ticks": 35328541,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 35.328541,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "845963ae37194e2a9328aba5da955a2b",
+      "started_at_utc": "2026-12-15T19:35:57.752Z",
+      "timestamp": "2026-12-15T19:35:57.760Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 403,
+      "outcome": "authorization_denied",
+      "elapsed_ticks": 8796625,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 8.796625,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "551148aa59bb432c853db88701aa5398",
+      "started_at_utc": "2026-12-15T19:35:57.761Z",
+      "timestamp": "2026-12-15T19:35:57.771Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 403,
+      "outcome": "authorization_denied",
+      "elapsed_ticks": 9610750,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 9.61075,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "b2e11b4b80a748f0921e43de232dad7a",
+      "started_at_utc": "2026-12-15T19:35:57.772Z",
+      "timestamp": "2026-12-15T19:35:57.823Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 200,
+      "outcome": "request_completed",
+      "elapsed_ticks": 51554916,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 51.554916,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "a18bbc070c1848be817cf596d0468a2e",
+      "started_at_utc": "2026-12-15T19:35:57.834Z",
+      "timestamp": "2026-12-15T19:35:57.852Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 200,
+      "outcome": "request_completed",
+      "elapsed_ticks": 18581459,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 18.581459,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "60debc4e1796444eadefdbfe4ab9514a",
+      "started_at_utc": "2026-12-15T19:35:57.854Z",
+      "timestamp": "2026-12-15T19:35:57.864Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 200,
+      "outcome": "request_completed",
+      "elapsed_ticks": 9263834,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 9.263834,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "7ec1852e05e94e65b469235dd1654b3d",
+      "started_at_utc": "2026-12-15T19:35:57.865Z",
+      "timestamp": "2026-12-15T19:35:57.878Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 400,
+      "outcome": "request_completed",
+      "elapsed_ticks": 13069125,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 13.069125,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "ee694b2d50cd4bf39381277b123ef3c1",
+      "started_at_utc": "2026-12-15T19:35:57.879Z",
+      "timestamp": "2026-12-15T19:35:57.879Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 401,
+      "outcome": "authentication_failed",
+      "elapsed_ticks": 222375,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 0.222375,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "1f103511dbc3420888dbacd4cad9e86e",
+      "started_at_utc": "2026-12-15T19:35:57.879Z",
+      "timestamp": "2026-12-15T19:35:57.891Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 200,
+      "outcome": "request_completed",
+      "elapsed_ticks": 11694708,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 11.694708,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "f88199db295c4778843922500aebd44e",
+      "started_at_utc": "2026-12-15T19:35:57.892Z",
+      "timestamp": "2026-12-15T19:35:57.915Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 200,
+      "outcome": "request_completed",
+      "elapsed_ticks": 22954917,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 22.954917,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "fadf558049714fe38180568322066667",
+      "started_at_utc": "2026-12-15T19:35:57.929Z",
+      "timestamp": "2026-12-15T19:35:57.941Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 200,
+      "outcome": "request_completed",
+      "elapsed_ticks": 11452667,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 11.452667,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "7abb82809f23424d95803ecfa876f699",
+      "started_at_utc": "2026-12-15T19:35:57.942Z",
+      "timestamp": "2026-12-15T19:35:57.942Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 401,
+      "outcome": "authentication_failed",
+      "elapsed_ticks": 210500,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 0.2105,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "902ef343ddd64144ad59e6dd93e7384a",
+      "started_at_utc": "2026-12-15T19:35:57.943Z",
+      "timestamp": "2026-12-15T19:35:57.953Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 403,
+      "outcome": "authorization_denied",
+      "elapsed_ticks": 10531667,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 10.531667,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "c4ff660e2ed047ff8dde76301f96c4a5",
+      "started_at_utc": "2026-12-15T19:35:57.956Z",
+      "timestamp": "2026-12-15T19:35:57.967Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 503,
+      "outcome": "request_failed",
+      "elapsed_ticks": 10710917,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 10.710917,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "aa1655d16a5b40e3b2107d8b5127928f",
+      "started_at_utc": "2026-12-15T19:35:57.968Z",
+      "timestamp": "2026-12-15T19:35:57.982Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 503,
+      "outcome": "request_failed",
+      "elapsed_ticks": 13337417,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 13.337417,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "system-test",
+      "request_id": "443da1faf3d34bc68711efb4cb62cb4a",
+      "started_at_utc": "2026-12-15T19:35:58.102Z",
+      "timestamp": "2026-12-15T19:35:58.119Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/access/audits",
+      "status_code": 401,
+      "outcome": "authentication_failed",
+      "elapsed_ticks": 17075250,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 17.07525,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    }
+  ]
+}
