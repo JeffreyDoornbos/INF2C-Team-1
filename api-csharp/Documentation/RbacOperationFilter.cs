@@ -25,7 +25,7 @@ public sealed class RbacOperationFilter : IOperationFilter
         var accessDescription = blockageSettings
             ? "uitsluitend root"
             : resource == "access"
-                ? "uitsluitend root (GET audits)"
+                ? "uitsluitend root (GET audits of performance)"
                 : management
                     ? resource == "accounts"
                         ? "root beheert uitsluitend admins; admins beheren uitsluitend users. Rollen wijzigen is verboden. DELETE deactiveert account en alle sleutels; herhalen geeft 204"

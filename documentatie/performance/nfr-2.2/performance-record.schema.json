@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CargoHub performance registration 1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "instance_id",
+    "request_id",
+    "started_at_utc",
+    "timestamp",
+    "http_method",
+    "endpoint",
+    "status_code",
+    "outcome",
+    "elapsed_ticks",
+    "timestamp_frequency",
+    "duration_ms",
+    "threshold_ms",
+    "is_slow"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "instance_id": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$(?![\\s\\S])"
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$(?![\\s\\S])"
+    },
+    "started_at_utc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$(?![\\s\\S])"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$(?![\\s\\S])"
+    },
+    "http_method": {
+      "enum": [
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE",
+        "PATCH",
+        "HEAD",
+        "OPTIONS",
+        "CONNECT",
+        "TRACE",
+        "OTHER"
+      ]
+    },
+    "endpoint": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 256,
+      "pattern": "^(?:/api/v[1-9][0-9]*(?:/[A-Za-z0-9_{}:.-]+)*|/health/ready)$(?![\\s\\S])"
+    },
+    "status_code": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 200,
+      "maximum": 599
+    },
+    "outcome": {
+      "enum": [
+        "request_completed",
+        "authentication_failed",
+        "authorization_denied",
+        "request_failed",
+        "request_aborted"
+      ]
+    },
+    "elapsed_ticks": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "timestamp_frequency": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "duration_ms": {
+      "type": "number",
+      "minimum": 0
+    },
+    "threshold_ms": {
+      "const": 300
+    },
+    "is_slow": {
+      "type": "boolean"
+    }
+  }
+}

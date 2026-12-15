@@ -48,7 +48,7 @@ public sealed class AuditSystemTests
             var user = new Account { Id = 3, Name = "Synthetic user", Email = "user@example.invalid", Role = "user" };
             var inactive = new Account { Id = 4, Name = "Synthetic inactive", Email = "inactive@example.invalid", Role = "root", IsActive = false };
             db.Accounts.AddRange(root, adminAccount, user, inactive);
-            var definitions = new[] { ("root", root, "{\"access\":{\"GET\":true}}", true),
+            var definitions = new[] { ("root", root, "{\"access\":{\"GET\":true},\"metrics\":{\"GET\":true}}", true),
                 ("admin", adminAccount, "{\"*\":{\"*\":true}}", true), ("user", user, "{\"*\":{\"*\":true}}", true),
                 ("limited", root, "{\"items\":{\"GET\":true}}", true), ("revoked", root, "{\"*\":{\"*\":true}}", false),
                 ("inactive", inactive, "{\"*\":{\"*\":true}}", true), ("wildcard", root, "{\"*\":{\"*\":true}}", true) };
@@ -78,6 +78,8 @@ public sealed class AuditSystemTests
             start.Environment["Encryption__Required"] = "false";
             start.Environment["ConnectionStrings__CargoHub"] = connection;
             start.Environment["AccessLog__Directory"] = local;
+            start.Environment["Performance__Directory"] = Path.Combine(folder, "performance");
+            start.Environment["Performance__InstanceId"] = "system-test";
             start.Environment["Audit__AdditionalDirectories__0"] = peer;
             process = Process.Start(start)!;
             var console = process.StandardOutput.ReadToEndAsync();
@@ -180,6 +182,55 @@ public sealed class AuditSystemTests
             }
             var logs = string.Join('\n', Directory.GetFiles(local).Select(File.ReadAllText));
             Assert.DoesNotContain("synthetic-audit77-", logs);
+            List<JsonElement> performanceRows = [];
+            await Wait(async () =>
+            {
+                try
+                {
+                    var directory = Path.Combine(folder, "performance");
+                    if (!Directory.Exists(directory)) return false;
+                    var lines = new List<string>();
+                    foreach (var file in Directory.GetFiles(directory)) lines.AddRange(await File.ReadAllLinesAsync(file));
+                    performanceRows = lines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => JsonDocument.Parse(l).RootElement.Clone())
+                        .Where(r => r.GetProperty("endpoint").GetString() == "/api/v2/access/audits").ToList();
+                    return performanceRows.Count == attempts.Count;
+                }
+                catch (Exception e) when (e is IOException or JsonException) { return false; }
+            });
+            foreach (var performance in performanceRows)
+            {
+                var audit = Assert.Single(auditRows, a => a.GetProperty("request_id").GetString() == performance.GetProperty("request_id").GetString());
+                Assert.Equal(audit.GetProperty("timestamp").GetString(), performance.GetProperty("timestamp").GetString());
+                Assert.Equal(audit.GetProperty("status_code").GetInt32(), performance.GetProperty("status_code").GetInt32());
+                Assert.Equal(audit.GetProperty("event").GetString(), performance.GetProperty("outcome").GetString());
+                var ticks = performance.GetProperty("elapsed_ticks").GetInt64();
+                var frequency = performance.GetProperty("timestamp_frequency").GetInt64();
+                Assert.Equal((decimal)ticks * 1000 > 300m * frequency, performance.GetProperty("is_slow").GetBoolean());
+                Assert.Equal((decimal)ticks * 1000 / frequency, performance.GetProperty("duration_ms").GetDecimal());
+                Assert.Equal("system-test", performance.GetProperty("instance_id").GetString());
+                Assert.False(performance.TryGetProperty("account_id", out _));
+                Assert.False(performance.TryGetProperty("roles", out _));
+                Assert.DoesNotContain("synthetic-audit77-", performance.GetRawText());
+            }
+            var metricCases = new List<object>();
+            var today = DateTime.UtcNow.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+            foreach(var (label,key,expected) in new[]{("root-metrics","wildcard",200),("admin-metrics","admin",403),("missing-key-metrics",(string?)null,401),("limited-root-metrics","limited",403)})
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get,$"/api/v2/metrics/performance?from={today}T00:00:00Z&to={today}T23:59:59.999Z&size=200");
+                if(key is not null) request.Headers.Add("API_KEY","synthetic-audit77-"+key);
+                using var response = await client.SendAsync(request);
+                Assert.Equal(expected,(int)response.StatusCode);
+                var body = await response.Content.ReadAsStringAsync();
+                Assert.DoesNotContain("synthetic-audit77-",body);
+                Assert.True(response.Headers.CacheControl?.NoStore == true);
+                if(expected==200)
+                {
+                    var data = JsonDocument.Parse(body).RootElement.GetProperty("data");
+                    Assert.Contains(data.EnumerateArray(),r=>r.GetProperty("endpoint").GetString()=="/api/v2/access/audits");
+                    Assert.All(data.EnumerateArray(),r=>{Assert.False(r.TryGetProperty("account_id",out _));Assert.False(r.TryGetProperty("roles",out _));});
+                }
+                metricCases.Add(new{scenario=label,status=(int)response.StatusCode,passed=true});
+            }
             var evidence = Environment.GetEnvironmentVariable("CARGOHUB_AUDIT_EVIDENCE_DIRECTORY");
             if (!string.IsNullOrEmpty(evidence))
             {
@@ -189,7 +240,7 @@ public sealed class AuditSystemTests
                     checked_at_utc = DateTimeOffset.UtcNow, outcome = "passed", database = "isolated PostgreSQL current model via EnsureCreated; not migration history",
                     scenarios = cases, audited_attempts = attempts.Count, audit_records = auditRows.Count,
                     known_and_unknown_account_ids_verified = true, secrets_absent_from_access_logs = true,
-                    records = auditRows
+                    records = auditRows, metrics_scenarios = metricCases, performance_records_verified = performanceRows.Count, performance_records = performanceRows
                 }, new JsonSerializerOptions { WriteIndented = true }));
             }
         }

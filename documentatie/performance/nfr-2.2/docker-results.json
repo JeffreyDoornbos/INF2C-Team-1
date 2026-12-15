@@ -1,0 +1,90 @@
+{
+  "checked_on": "2026-12-15",
+  "scope": "Isolated actual Compose/Dockerfile; postgres:16 variant; proxy not started; liveness/info only, not a business database test.",
+  "outcome": "passed",
+  "performance_records": [
+    {
+      "instance_id": "api-blue",
+      "request_id": "9a3078d558514b198477688078b5b13c",
+      "started_at_utc": "2026-12-15T19:12:22.620Z",
+      "timestamp": "2026-12-15T19:12:22.685Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/health",
+      "status_code": 200,
+      "outcome": "request_completed",
+      "elapsed_ticks": 63510458,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 63.510458,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "api-blue",
+      "request_id": "5006ad227b394aefb0228e13d9a7b301",
+      "started_at_utc": "2026-12-15T19:12:22.920Z",
+      "timestamp": "2026-12-15T19:12:22.925Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2",
+      "status_code": 200,
+      "outcome": "request_completed",
+      "elapsed_ticks": 5436416,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 5.436416,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "api-blue",
+      "request_id": "84131a7ab4f24e318987fdc21f02a509",
+      "started_at_utc": "2026-12-15T19:12:27.374Z",
+      "timestamp": "2026-12-15T19:12:27.415Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/health",
+      "status_code": 200,
+      "outcome": "request_completed",
+      "elapsed_ticks": 39174125,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 39.174125,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    },
+    {
+      "instance_id": "api-green",
+      "request_id": "dcba82e029194c7bbb27787a95ffab96",
+      "started_at_utc": "2026-12-15T19:12:23.144Z",
+      "timestamp": "2026-12-15T19:12:23.178Z",
+      "http_method": "GET",
+      "endpoint": "/api/v2/health",
+      "status_code": 200,
+      "outcome": "request_completed",
+      "elapsed_ticks": 33805625,
+      "timestamp_frequency": 1000000000,
+      "duration_ms": 33.805625,
+      "is_slow": false,
+      "schema_version": "1.0",
+      "threshold_ms": 300
+    }
+  ],
+  "identities": {
+    "api-blue": {
+      "uid": 1654,
+      "directory_mode": "700",
+      "file_mode": "600"
+    },
+    "api-green": {
+      "uid": 1654,
+      "directory_mode": "700",
+      "file_mode": "600"
+    }
+  },
+  "separate_volumes": {
+    "api-blue": "cargohub-perf103-52c5fe10_performance-logs-blue",
+    "api-green": "cargohub-perf103-52c5fe10_performance-logs-green"
+  },
+  "preserved_after_replacement": true,
+  "audit_correlation_verified": true,
+  "own_test_resources_removed": true
+}
