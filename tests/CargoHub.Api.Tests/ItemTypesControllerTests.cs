@@ -115,6 +115,39 @@ public class ItemTypesControllerTests
         Assert.Equal(new[] { 1, 2 }, types.Select(type => type.Id));
     }
 
+    // Verifies that date filtering, sorting and pagination work together.
+    [Fact]
+    public async Task GetItemTypes_CombinesDateFilterSortingAndPagination()
+    {
+        await using var db = CreateDatabase();
+
+        db.ItemTypes.AddRange(
+            NewItemType(1, name: "Alpha",
+                updatedAt: new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero)),
+            NewItemType(2, name: "Bravo",
+                updatedAt: new DateTimeOffset(2026, 1, 2, 12, 0, 0, TimeSpan.Zero)),
+            NewItemType(3, name: "Charlie",
+                updatedAt: new DateTimeOffset(2026, 1, 2, 13, 0, 0, TimeSpan.Zero)),
+            NewItemType(4, name: "Delta",
+                updatedAt: new DateTimeOffset(2026, 1, 3, 12, 0, 0, TimeSpan.Zero)));
+
+        await db.SaveChangesAsync();
+
+        var controller = new ItemTypesController(db);
+        var action = await controller.GetItemTypes(
+            page: 2,
+            size: 1,
+            from: new DateOnly(2026, 1, 2),
+            to: new DateOnly(2026, 1, 2),
+            sort: "desc",
+            sortBy: "name");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var types = Assert.IsAssignableFrom<IEnumerable<ItemType>>(result.Value);
+
+        Assert.Equal(2, Assert.Single(types).Id);
+    }
+
     // Verifies that item types can be sorted by name in ascending order.
     [Fact]
     public async Task GetItemTypes_SortsByNameAscending()

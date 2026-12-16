@@ -119,6 +119,37 @@ public sealed class OrdersControllerTests
         Assert.Equal(new[] { 1, 2 }, orders.Select(x => x.Id));
     }
 
+    // Controleert of datumfilter, sortering en paginering samenwerken.
+    [Fact]
+    public async Task GetOrders_CombinesDateFilterSortingAndPagination()
+    {
+        await using var db = CreateDatabase();
+
+        db.Orders.AddRange(
+            NewOrder(1),
+            NewOrder(2),
+            NewOrder(3),
+            NewOrder(4));
+
+        await db.SaveChangesAsync();
+
+        var controller = new OrdersController(db);
+
+        var result = await controller.GetOrders(
+            page: 2,
+            size: 1,
+            from: new DateOnly(2026, 1, 2),
+            to: new DateOnly(2026, 1, 3),
+            sort: "desc",
+            sortBy: "id");
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var orders = Assert.IsType<List<OrderResponse>>(ok.Value);
+
+        var order = Assert.Single(orders);
+        Assert.Equal(2, order.Id);
+    }
+
     // Controleert of orders oplopend op referentie worden gesorteerd.
     [Fact]
     public async Task GetOrders_SortsReferenceAscending()

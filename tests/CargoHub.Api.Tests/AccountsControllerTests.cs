@@ -183,6 +183,31 @@ public class AccountsControllerTests
         Assert.Contains(accounts, account => account.Id == 2);
     }
 
+    // Tests whether date filtering, sorting and pagination work together.
+    [Fact]
+    public async Task List_CombinesDateFilterSortingAndPagination()
+    {
+        await using var db = CreateDatabase();
+        await SeedAccounts(db);
+
+        var controller = CreateController(db, "root");
+
+        var action = await controller.List(
+            page: 2,
+            size: 1,
+            from: new DateOnly(2025, 1, 1),
+            to: new DateOnly(2025, 1, 2),
+            sort: "desc",
+            sortBy: "name");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var accounts = Assert.IsAssignableFrom<IEnumerable<AccountResponse>>(
+            result.Value);
+
+        var account = Assert.Single(accounts);
+        Assert.Equal("Admin Alpha", account.Name);
+    }
+
     // Tests whether sorting by name in ascending order works.
     [Fact]
     public async Task List_SortsByNameAscending()

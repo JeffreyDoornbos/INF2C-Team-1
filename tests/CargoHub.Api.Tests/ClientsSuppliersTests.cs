@@ -348,6 +348,28 @@ public class ClientsSuppliersTests
         Assert.Equal(new[] { 2, 3 }, clients.Select(x => x.Id).ToArray());
     }
 
+    // Controleert of datumfilter, sortering en paginering voor clients samenwerken.
+    [Fact]
+    public async Task Clients_GetClients_CombinesFilteringSortingAndPagination()
+    {
+        await using var db = CreateDatabase();
+        await SeedClientsForListTests(db);
+        var controller = new ClientsController(db);
+
+        var result = Assert.IsType<OkObjectResult>(
+            await controller.GetClients(
+                page: 2,
+                size: 1,
+                from: new DateOnly(2025, 1, 1),
+                to: new DateOnly(2025, 1, 3),
+                sort: "desc",
+                sortBy: "name",
+                ct: CancellationToken.None));
+
+        var clients = Assert.IsAssignableFrom<IEnumerable<Client>>(result.Value);
+        Assert.Equal(2, Assert.Single(clients).Id);
+    }
+
     // Controleert of clients correct oplopend en aflopend op naam worden gesorteerd.
     [Theory]
     [InlineData("asc", 1, 2, 3)]
@@ -417,6 +439,28 @@ public class ClientsSuppliersTests
 
         var suppliers = Assert.IsAssignableFrom<IEnumerable<Supplier>>(result.Value);
         Assert.Equal(new[] { 2, 3 }, suppliers.Select(x => x.Id).ToArray());
+    }
+
+    // Controleert of datumfilter, sortering en paginering voor suppliers samenwerken.
+    [Fact]
+    public async Task Suppliers_GetSuppliers_CombinesFilteringSortingAndPagination()
+    {
+        await using var db = CreateDatabase();
+        await SeedSuppliersForListTests(db);
+        var controller = new SuppliersController(db);
+
+        var result = Assert.IsType<OkObjectResult>(
+            await controller.GetSuppliers(
+                page: 2,
+                size: 1,
+                from: new DateOnly(2025, 1, 1),
+                to: new DateOnly(2025, 1, 3),
+                sort: "desc",
+                sortBy: "name",
+                ct: CancellationToken.None));
+
+        var suppliers = Assert.IsAssignableFrom<IEnumerable<Supplier>>(result.Value);
+        Assert.Equal(2, Assert.Single(suppliers).Id);
     }
 
     // Controleert of suppliers correct oplopend en aflopend op naam worden gesorteerd.

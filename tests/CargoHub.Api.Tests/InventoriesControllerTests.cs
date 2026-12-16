@@ -104,6 +104,44 @@ public class InventoriesControllerTests
         Assert.Equal(2, inventory.ItemId);
     }
 
+    // Tests whether date filtering, sorting and pagination work together.
+    [Fact]
+    public async Task GetInventories_CombinesDateFilterSortingAndPagination()
+    {
+        await using var db = CreateDatabase();
+
+        var first = NewInventory(1, 1);
+        first.UpdatedAt = new DateTimeOffset(2025, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+        var second = NewInventory(2, 1);
+        second.UpdatedAt = new DateTimeOffset(2025, 1, 2, 12, 0, 0, TimeSpan.Zero);
+
+        var third = NewInventory(3, 1);
+        third.UpdatedAt = new DateTimeOffset(2025, 1, 2, 13, 0, 0, TimeSpan.Zero);
+
+        var fourth = NewInventory(4, 1);
+        fourth.UpdatedAt = new DateTimeOffset(2025, 1, 3, 12, 0, 0, TimeSpan.Zero);
+
+        db.Inventories.AddRange(first, second, third, fourth);
+        await db.SaveChangesAsync();
+
+        var controller = new InventoriesController(db);
+
+        var action = await controller.GetInventories(
+            page: 2,
+            size: 1,
+            from: new DateOnly(2025, 1, 2),
+            to: new DateOnly(2025, 1, 2),
+            sort: "desc",
+            sortBy: "itemId");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var inventories = Assert.IsAssignableFrom<IEnumerable<Inventory>>(result.Value);
+
+        var inventory = Assert.Single(inventories);
+        Assert.Equal(2, inventory.ItemId);
+    }
+
     // Tests if inventories can be sorted by item ID in ascending order.
     [Fact]
     public async Task GetInventories_SortsByItemIdAscending()

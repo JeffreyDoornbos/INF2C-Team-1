@@ -115,6 +115,39 @@ public class ItemLinesControllerTests
         Assert.Equal(new[] { 1, 2 }, lines.Select(line => line.Id));
     }
 
+    // Verifies that date filtering, sorting and pagination work together.
+    [Fact]
+    public async Task GetItemLines_CombinesDateFilterSortingAndPagination()
+    {
+        await using var db = CreateDatabase();
+
+        db.ItemLines.AddRange(
+            NewItemLine(1, name: "Alpha",
+                updatedAt: new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero)),
+            NewItemLine(2, name: "Bravo",
+                updatedAt: new DateTimeOffset(2026, 1, 2, 12, 0, 0, TimeSpan.Zero)),
+            NewItemLine(3, name: "Charlie",
+                updatedAt: new DateTimeOffset(2026, 1, 2, 13, 0, 0, TimeSpan.Zero)),
+            NewItemLine(4, name: "Delta",
+                updatedAt: new DateTimeOffset(2026, 1, 3, 12, 0, 0, TimeSpan.Zero)));
+
+        await db.SaveChangesAsync();
+
+        var controller = new ItemLinesController(db);
+        var action = await controller.GetItemLines(
+            page: 2,
+            size: 1,
+            from: new DateOnly(2026, 1, 2),
+            to: new DateOnly(2026, 1, 2),
+            sort: "desc",
+            sortBy: "name");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var lines = Assert.IsAssignableFrom<IEnumerable<ItemLine>>(result.Value);
+
+        Assert.Equal(2, Assert.Single(lines).Id);
+    }
+
     // Verifies that item lines can be sorted by name in ascending order.
     [Fact]
     public async Task GetItemLines_SortsByNameAscending()

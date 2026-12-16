@@ -115,6 +115,39 @@ public class ItemGroupsControllerTests
         Assert.Equal(new[] { 1, 2 }, groups.Select(group => group.Id));
     }
 
+    // Verifies that date filtering, sorting and pagination work together.
+    [Fact]
+    public async Task GetItemGroups_CombinesDateFilterSortingAndPagination()
+    {
+        await using var db = CreateDatabase();
+
+        db.ItemGroups.AddRange(
+            NewItemGroup(1, name: "Alpha",
+                updatedAt: new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero)),
+            NewItemGroup(2, name: "Bravo",
+                updatedAt: new DateTimeOffset(2026, 1, 2, 12, 0, 0, TimeSpan.Zero)),
+            NewItemGroup(3, name: "Charlie",
+                updatedAt: new DateTimeOffset(2026, 1, 2, 13, 0, 0, TimeSpan.Zero)),
+            NewItemGroup(4, name: "Delta",
+                updatedAt: new DateTimeOffset(2026, 1, 3, 12, 0, 0, TimeSpan.Zero)));
+
+        await db.SaveChangesAsync();
+
+        var controller = new ItemGroupsController(db);
+        var action = await controller.GetItemGroups(
+            page: 2,
+            size: 1,
+            from: new DateOnly(2026, 1, 2),
+            to: new DateOnly(2026, 1, 2),
+            sort: "desc",
+            sortBy: "name");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var groups = Assert.IsAssignableFrom<IEnumerable<ItemGroup>>(result.Value);
+
+        Assert.Equal(2, Assert.Single(groups).Id);
+    }
+
     // Verifies that groups can be sorted by name in ascending order.
     [Fact]
     public async Task GetItemGroups_SortsByNameAscending()

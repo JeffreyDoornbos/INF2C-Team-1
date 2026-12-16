@@ -101,6 +101,44 @@ public class LocationsControllerTests
         Assert.Equal(2, location.Id);
     }
 
+    // Tests whether date filtering, sorting and pagination work together.
+    [Fact]
+    public async Task GetLocations_CombinesDateFilterSortingAndPagination()
+    {
+        await using var db = CreateDatabase();
+
+        var first = NewLocation(1);
+        first.UpdatedAt = new DateTimeOffset(2025, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+        var second = NewLocation(2);
+        second.UpdatedAt = new DateTimeOffset(2025, 1, 2, 12, 0, 0, TimeSpan.Zero);
+
+        var third = NewLocation(3);
+        third.UpdatedAt = new DateTimeOffset(2025, 1, 2, 13, 0, 0, TimeSpan.Zero);
+
+        var fourth = NewLocation(4);
+        fourth.UpdatedAt = new DateTimeOffset(2025, 1, 3, 12, 0, 0, TimeSpan.Zero);
+
+        db.Locations.AddRange(first, second, third, fourth);
+        await db.SaveChangesAsync();
+
+        var controller = new LocationsController(db);
+
+        var action = await controller.GetLocations(
+            page: 2,
+            size: 1,
+            from: new DateOnly(2025, 1, 2),
+            to: new DateOnly(2025, 1, 2),
+            sort: "desc",
+            sortBy: "id");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var locations = Assert.IsAssignableFrom<IEnumerable<Location>>(result.Value);
+
+        var location = Assert.Single(locations);
+        Assert.Equal(2, location.Id);
+    }
+
     // Tests if locations can be sorted by ID in ascending order.
     [Fact]
     public async Task GetLocations_SortsByIdAscending()

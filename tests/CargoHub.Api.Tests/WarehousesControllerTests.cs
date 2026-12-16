@@ -117,6 +117,44 @@ public class WarehousesControllerTests
         Assert.Equal(2, warehouse.Id);
     }
 
+    // Tests whether date filtering, sorting and pagination work together.
+    [Fact]
+    public async Task GetWarehouses_CombinesDateFilterSortingAndPagination()
+    {
+        await using var db = CreateDatabase();
+
+        var first = NewWarehouse(1);
+        first.UpdatedAt = new DateTimeOffset(2025, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+        var second = NewWarehouse(2);
+        second.UpdatedAt = new DateTimeOffset(2025, 1, 2, 12, 0, 0, TimeSpan.Zero);
+
+        var third = NewWarehouse(3);
+        third.UpdatedAt = new DateTimeOffset(2025, 1, 2, 13, 0, 0, TimeSpan.Zero);
+
+        var fourth = NewWarehouse(4);
+        fourth.UpdatedAt = new DateTimeOffset(2025, 1, 3, 12, 0, 0, TimeSpan.Zero);
+
+        db.Warehouses.AddRange(first, second, third, fourth);
+        await db.SaveChangesAsync();
+
+        var controller = new WarehousesController(db);
+
+        var action = await controller.GetWarehouses(
+            page: 2,
+            size: 1,
+            from: new DateOnly(2025, 1, 2),
+            to: new DateOnly(2025, 1, 2),
+            sort: "desc",
+            sortBy: "id");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var warehouses = Assert.IsAssignableFrom<IEnumerable<Warehouse>>(result.Value);
+
+        var warehouse = Assert.Single(warehouses);
+        Assert.Equal(2, warehouse.Id);
+    }
+
     // Tests if warehouses can be sorted by ID in ascending order.
     [Fact]
     public async Task GetWarehouses_SortsByIdAscending()
