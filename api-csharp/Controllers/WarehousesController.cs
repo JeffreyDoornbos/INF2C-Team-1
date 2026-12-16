@@ -1,7 +1,7 @@
-
 using CargoHub.Api.Data;
 using CargoHub.Api.Domain;
 using CargoHub.Api.Security;
+using CargoHub.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
@@ -27,13 +27,93 @@ public class WarehousesController : ControllerBase
         _context = context;
     }
 
-    // GET /api/v1/warehouses
+    // GET /api/v1/warehouses - Retrieve warehouses with pagination, filtering and sorting
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<Warehouse>>> GetWarehouses()
+    public async Task<ActionResult<IEnumerable<Warehouse>>> GetWarehouses(
+        [FromQuery] int page = 1,
+        [FromQuery] int size = 20,
+        [FromQuery] DateOnly? from = null,
+        [FromQuery] DateOnly? to = null,
+        [FromQuery] string sort = "asc",
+        [FromQuery] string sortBy = "id",
+        CancellationToken ct = default)
     {
-        var warehouses = await _context.Warehouses
+        var validationError = ListQueryOptions.Validate(page, size, from, to);
+        if (validationError is not null)
+        {
+            return BadRequest(validationError);
+        }
+
+        if (!ListQueryOptions.IsValidSortDirection(sort))
+        {
+            return BadRequest("Sort must be either 'asc' or 'desc'.");
+        }
+
+        var allowedSortFields = new[]
+        {
+            "id", "code", "name", "city", "country", "createdAt", "updatedAt"
+        };
+
+        if (!allowedSortFields.Contains(sortBy, StringComparer.OrdinalIgnoreCase))
+        {
+            return BadRequest("Invalid sort field. Allowed fields are: id, code, name, city, country, createdAt, updatedAt.");
+        }
+
+        var query = _context.Warehouses
             .AsNoTracking()
-            .ToListAsync();
+            .AsQueryable();
+
+        if (from.HasValue)
+        {
+            var fromDate = ListQueryOptions.StartOfUtcDay(from.Value);
+            query = query.Where(x => x.UpdatedAt >= fromDate);
+        }
+
+        if (to.HasValue)
+        {
+            var toDateExclusive = ListQueryOptions.StartOfNextUtcDay(to.Value);
+            query = query.Where(x => x.UpdatedAt < toDateExclusive);
+        }
+
+        var descending = ListQueryOptions.IsDescending(sort);
+
+        query = sortBy.ToLowerInvariant() switch
+        {
+            "id" => descending
+                ? query.OrderByDescending(x => x.Id)
+                : query.OrderBy(x => x.Id),
+
+            "code" => descending
+                ? query.OrderByDescending(x => x.Code).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.Code).ThenBy(x => x.Id),
+
+            "name" => descending
+                ? query.OrderByDescending(x => x.Name).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.Name).ThenBy(x => x.Id),
+
+            "city" => descending
+                ? query.OrderByDescending(x => x.City).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.City).ThenBy(x => x.Id),
+
+            "country" => descending
+                ? query.OrderByDescending(x => x.Country).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.Country).ThenBy(x => x.Id),
+
+            "createdat" => descending
+                ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
+
+            "updatedat" => descending
+                ? query.OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.UpdatedAt).ThenBy(x => x.Id),
+
+            _ => query.OrderBy(x => x.Id)
+        };
+
+        var warehouses = await query
+            .Skip(ListQueryOptions.GetOffset(page, size))
+            .Take(size)
+            .ToListAsync(ct);
 
         return Ok(warehouses);
     }
@@ -52,22 +132,81 @@ public class WarehousesController : ControllerBase
         return Ok(warehouse);
     }
 
-    // GET /api/v1/warehouses/{id}/locations
+        // GET /api/v1/warehouses/{id}/locations
     [HttpGet("{id:int}/locations")]
-    public async Task<ActionResult<IEnumerable<Location>>> GetLocationsInWarehouse(int id)
+    public async Task<ActionResult<IEnumerable<Location>>> GetLocationsInWarehouse(
+        int id,
+        [FromQuery] int page = 1,
+        [FromQuery] int size = 20,
+        [FromQuery] string sort = "asc",
+        [FromQuery] string sortBy = "id",
+        CancellationToken ct = default)
     {
+        var validationError = ListQueryOptions.Validate(page, size);
+        if (validationError is not null)
+        {
+            return BadRequest(validationError);
+        }
+
+        if (!ListQueryOptions.IsValidSortDirection(sort))
+        {
+            return BadRequest("Sort must be either 'asc' or 'desc'.");
+        }
+
+        var allowedSortFields = new[]
+        {
+            "id", "code", "name", "createdAt", "updatedAt"
+        };
+
+        if (!allowedSortFields.Contains(sortBy, StringComparer.OrdinalIgnoreCase))
+        {
+            return BadRequest("Invalid sort field. Allowed fields are: id, code, name, createdAt, updatedAt.");
+        }
+
         var warehouseExists = await _context.Warehouses
-            .AnyAsync(w => w.Id == id);
+            .AnyAsync(w => w.Id == id, ct);
 
         if (!warehouseExists)
         {
             return NotFound();
         }
 
-        var locations = await _context.Locations
+        var query = _context.Locations
             .Where(l => l.WarehouseId == id)
             .AsNoTracking()
-            .ToListAsync();
+            .AsQueryable();
+
+        var descending = ListQueryOptions.IsDescending(sort);
+
+        query = sortBy.ToLowerInvariant() switch
+        {
+            "id" => descending
+                ? query.OrderByDescending(x => x.Id)
+                : query.OrderBy(x => x.Id),
+
+            "code" => descending
+                ? query.OrderByDescending(x => x.Code).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.Code).ThenBy(x => x.Id),
+
+            "name" => descending
+                ? query.OrderByDescending(x => x.Name).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.Name).ThenBy(x => x.Id),
+
+            "createdat" => descending
+                ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
+
+            "updatedat" => descending
+                ? query.OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.UpdatedAt).ThenBy(x => x.Id),
+
+            _ => query.OrderBy(x => x.Id)
+        };
+
+        var locations = await query
+            .Skip(ListQueryOptions.GetOffset(page, size))
+            .Take(size)
+            .ToListAsync(ct);
 
         return Ok(locations);
     }
