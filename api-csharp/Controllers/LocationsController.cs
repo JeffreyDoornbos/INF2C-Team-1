@@ -1,5 +1,6 @@
 using CargoHub.Api.Data;
 using CargoHub.Api.Domain;
+using CargoHub.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,11 +19,90 @@ public class LocationsController : ControllerBase
         _context = context;
     }
 
-    // GET /api/v1/locations - Retrieve all locations
+    // GET /api/v1/locations - Retrieve locations with pagination, filtering and sorting
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<Location>>> GetLocations()
+    public async Task<ActionResult<IEnumerable<Location>>> GetLocations(
+        [FromQuery] int page = 1,
+        [FromQuery] int size = 20,
+        [FromQuery] DateOnly? from = null,
+        [FromQuery] DateOnly? to = null,
+        [FromQuery] string sort = "asc",
+        [FromQuery] string sortBy = "id",
+        CancellationToken ct = default)
     {
-        var locations = await _context.Locations.AsNoTracking().ToListAsync();
+        var validationError = ListQueryOptions.Validate(page, size, from, to);
+        if (validationError is not null)
+        {
+            return BadRequest(validationError);
+        }
+
+        if (!ListQueryOptions.IsValidSortDirection(sort))
+        {
+            return BadRequest("Sort must be either 'asc' or 'desc'.");
+        }
+
+        var allowedSortFields = new[]
+        {
+            "id", "warehouseId", "code", "name", "createdAt", "updatedAt"
+        };
+
+        if (!allowedSortFields.Contains(sortBy, StringComparer.OrdinalIgnoreCase))
+        {
+            return BadRequest("Invalid sort field. Allowed fields are: id, warehouseId, code, name, createdAt, updatedAt.");
+        }
+
+        var query = _context.Locations
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (from.HasValue)
+        {
+            var fromDate = ListQueryOptions.StartOfUtcDay(from.Value);
+            query = query.Where(x => x.UpdatedAt >= fromDate);
+        }
+
+        if (to.HasValue)
+        {
+            var toDateExclusive = ListQueryOptions.StartOfNextUtcDay(to.Value);
+            query = query.Where(x => x.UpdatedAt < toDateExclusive);
+        }
+
+        var descending = ListQueryOptions.IsDescending(sort);
+
+        query = sortBy.ToLowerInvariant() switch
+        {
+            "id" => descending
+                ? query.OrderByDescending(x => x.Id)
+                : query.OrderBy(x => x.Id),
+
+            "warehouseid" => descending
+                ? query.OrderByDescending(x => x.WarehouseId).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.WarehouseId).ThenBy(x => x.Id),
+
+            "code" => descending
+                ? query.OrderByDescending(x => x.Code).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.Code).ThenBy(x => x.Id),
+
+            "name" => descending
+                ? query.OrderByDescending(x => x.Name).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.Name).ThenBy(x => x.Id),
+
+            "createdat" => descending
+                ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
+
+            "updatedat" => descending
+                ? query.OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.UpdatedAt).ThenBy(x => x.Id),
+
+            _ => query.OrderBy(x => x.Id)
+        };
+
+        var locations = await query
+            .Skip(ListQueryOptions.GetOffset(page, size))
+            .Take(size)
+            .ToListAsync(ct);
+
         return Ok(locations);
     }
 
