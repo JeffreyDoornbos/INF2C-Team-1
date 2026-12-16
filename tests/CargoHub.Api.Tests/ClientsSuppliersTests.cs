@@ -66,7 +66,7 @@ public class ClientsSuppliersTests
         var controller = new SuppliersController(db);
 
         var result = Assert.IsType<OkObjectResult>(
-            await controller.GetSuppliers(CancellationToken.None));
+            await controller.GetSuppliers(ct: CancellationToken.None));
 
         var suppliers = Assert.IsAssignableFrom<IEnumerable<Supplier>>(result.Value);
         Assert.Empty(suppliers);
