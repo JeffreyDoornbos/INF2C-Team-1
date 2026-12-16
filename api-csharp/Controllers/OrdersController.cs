@@ -260,18 +260,49 @@ public sealed class OrderService(CargoHubDbContext context)
         return ToResponse(order, rows);
     }
 
+    
     public async Task<List<OrderItemResponse>> GetItemsAsync(
         int id,
-        CancellationToken ct = default) =>
-        await context.OrderItems.AsNoTracking()
-            .Where(x => x.OrderId == id)
-            .OrderBy(x => x.Id)
+        CancellationToken ct = default,
+        int page = ListQueryOptions.DefaultPage,
+        int size = ListQueryOptions.DefaultSize,
+        string sort = "asc",
+        string sortBy = "id")
+    {
+        var query = context.OrderItems.AsNoTracking()
+            .Where(x => x.OrderId == id);
+
+        query = sortBy.ToLowerInvariant() switch
+        {
+            "id" => ListQueryOptions.IsDescending(sort)
+                ? query.OrderByDescending(x => x.Id)
+                : query.OrderBy(x => x.Id),
+
+            "itemid" => ListQueryOptions.IsDescending(sort)
+                ? query.OrderByDescending(x => x.ItemId).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.ItemId).ThenBy(x => x.Id),
+
+            "amount" => ListQueryOptions.IsDescending(sort)
+                ? query.OrderByDescending(x => x.Amount).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.Amount).ThenBy(x => x.Id),
+
+            "unitprice" => ListQueryOptions.IsDescending(sort)
+                ? query.OrderByDescending(x => x.UnitPrice).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.UnitPrice).ThenBy(x => x.Id),
+
+            _ => throw new ArgumentException("Unsupported sortBy parameter.")
+        };
+
+        return await query
+            .Skip(ListQueryOptions.GetOffset(page, size))
+            .Take(size)
             .Select(x => new OrderItemResponse
             {
                 ItemId = x.ItemId,
                 Amount = x.Amount
             })
             .ToListAsync(ct);
+    }
 
     public async Task AddOrderAsync(OrderWriteRequest request, CancellationToken ct = default)
     {
