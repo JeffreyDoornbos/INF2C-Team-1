@@ -8,7 +8,7 @@ namespace CargoHub.Api.Tests;
 
 public class ItemsControllerTests
 {
-    // Creates a new in-memory database for each test.
+    // Creates a separate in-memory database for each test.
     private static CargoHubDbContext CreateDatabase()
     {
         var options = new DbContextOptionsBuilder<CargoHubDbContext>()
@@ -18,7 +18,7 @@ public class ItemsControllerTests
         return new CargoHubDbContext(options);
     }
 
-    // Creates an item with default test values.
+    // Creates a test item with default values.
     private static Item NewItem(int id = 1) => new()
     {
         Id = id,
@@ -39,7 +39,7 @@ public class ItemsControllerTests
         SupplierSku = "SUP-001"
     };
 
-    // Creates an inventory record for testing item stock.
+    // Creates a test inventory record for an item and location.
     private static Inventory NewInventory(
         int itemId = 1,
         int locationId = 1) => new()
@@ -52,13 +52,12 @@ public class ItemsControllerTests
         QuantityAllocated = 10
     };
 
-    // Tests if all items are returned.
+    // Verifies that all items are returned.
     [Fact]
     public async Task GetItems_ReturnsAllItems()
     {
         await using var db = CreateDatabase();
 
-        // Add two items to the database.
         db.Items.Add(NewItem(1));
         db.Items.Add(NewItem(2));
         await db.SaveChangesAsync();
@@ -66,14 +65,13 @@ public class ItemsControllerTests
         var controller = new ItemsController(db);
         var action = await controller.GetItems(null, null, null, null);
 
-        // Check if both items are returned.
         var result = Assert.IsType<OkObjectResult>(action.Result);
         var items = Assert.IsAssignableFrom<IEnumerable<Item>>(result.Value);
 
         Assert.Equal(2, items.Count());
     }
 
-    // Verify that the first page returns only the requested number of items.
+    // Verifies that the first page contains the requested number of items.
     [Fact]
     public async Task GetItems_ReturnsFirstPage()
     {
@@ -90,7 +88,7 @@ public class ItemsControllerTests
         Assert.Equal(new[] { 1, 2 }, items.Select(item => item.Id));
     }
 
-    // Verify that the second page returns the remaining items.
+    // Verifies that pagination returns the correct items on the second page.
     [Fact]
     public async Task GetItems_ReturnsSecondPage()
     {
@@ -107,7 +105,7 @@ public class ItemsControllerTests
         Assert.Equal(new[] { 3 }, items.Select(item => item.Id));
     }
 
-    // Verify that page numbers outside the allowed range return a bad request.
+    // Verifies that page numbers outside the allowed range return Bad Request.
     [Theory]
     [InlineData(0)]
     [InlineData(1_000_001)]
@@ -121,7 +119,7 @@ public class ItemsControllerTests
         Assert.IsType<BadRequestObjectResult>(result.Result);
     }
 
-    // Verify that a page size outside the allowed range returns a bad request.
+    // Verifies that page sizes outside the allowed range return Bad Request.
     [Theory]
     [InlineData(0)]
     [InlineData(101)]
@@ -135,7 +133,7 @@ public class ItemsControllerTests
         Assert.IsType<BadRequestObjectResult>(result.Result);
     }
 
-    // Verify that the date range includes items updated on both boundary dates.
+    // Verifies that only items within the requested date range are returned.
     [Fact]
     public async Task GetItems_FilterByDateRange_ReturnsMatchingItems()
     {
@@ -166,7 +164,7 @@ public class ItemsControllerTests
         Assert.Equal(new[] { 1, 2 }, items.Select(item => item.Id));
     }
 
-    // Verify that a start date later than the end date returns a bad request.
+    // Verifies that a date range with the start date after the end date is rejected.
     [Fact]
     public async Task GetItems_InvalidDateRange_ReturnsBadRequest()
     {
@@ -181,7 +179,7 @@ public class ItemsControllerTests
         Assert.IsType<BadRequestObjectResult>(result.Result);
     }
 
-    // Verify that a valid date range with no matching items returns an empty result.
+    // Verifies that a valid date range without matching items returns an empty list.
     [Fact]
     public async Task GetItems_DateRangeWithoutMatches_ReturnsEmptyList()
     {
@@ -206,7 +204,7 @@ public class ItemsControllerTests
         Assert.Empty(items);
     }
 
-    // Verify that items are returned in ascending order by ID.
+    // Verifies that items are sorted by ID in ascending order.
     [Fact]
     public async Task GetItems_SortAscending_ReturnsItemsInAscendingOrder()
     {
@@ -225,7 +223,7 @@ public class ItemsControllerTests
         Assert.Equal(new[] { 1, 2, 3 }, items.Select(item => item.Id));
     }
 
-    // Verify that items are returned in descending order by ID.
+    // Verifies that items are sorted by ID in descending order.
     [Fact]
     public async Task GetItems_SortDescending_ReturnsItemsInDescendingOrder()
     {
@@ -244,7 +242,7 @@ public class ItemsControllerTests
         Assert.Equal(new[] { 3, 2, 1 }, items.Select(item => item.Id));
     }
 
-    // Verify that an unsupported sort direction returns a bad request.
+    // Verifies that unsupported sorting directions return Bad Request.
     [Theory]
     [InlineData("random")]
     [InlineData("ascending")]
@@ -259,7 +257,7 @@ public class ItemsControllerTests
         Assert.IsType<BadRequestObjectResult>(result.Result);
     }
 
-    // Verify that a sort field outside the whitelist returns a bad request.
+    // Verifies that sorting by a field that is not allowed is rejected.
     [Fact]
     public async Task GetItems_InvalidSortField_ReturnsBadRequest()
     {
@@ -272,7 +270,7 @@ public class ItemsControllerTests
         Assert.IsType<BadRequestObjectResult>(result.Result);
     }
 
-    // Verify that date filtering, descending sorting and pagination work together.
+    // Verifies that filtering, sorting and pagination work together correctly.
     [Fact]
     public async Task GetItems_CombinedFiltersAndSorting_ReturnsCorrectPage()
     {
@@ -310,13 +308,12 @@ public class ItemsControllerTests
         Assert.Equal(new[] { 2 }, items.Select(item => item.Id));
     }
 
-    // Tests if items can be filtered by item line.
+    // Verifies that filtering by item line returns only matching items.
     [Fact]
     public async Task GetItems_FilterByItemLine_ReturnsMatchingItems()
     {
         await using var db = CreateDatabase();
 
-        // Add items with different item line IDs.
         var first = NewItem(1);
         var second = NewItem(2);
         second.ItemLineId = 2;
@@ -327,7 +324,6 @@ public class ItemsControllerTests
         var controller = new ItemsController(db);
         var action = await controller.GetItems(1, null, null, null);
 
-        // Check if only the matching item is returned.
         var result = Assert.IsType<OkObjectResult>(action.Result);
         var items = Assert.IsAssignableFrom<IEnumerable<Item>>(result.Value);
 
@@ -335,13 +331,12 @@ public class ItemsControllerTests
         Assert.Equal(1, items.First().Id);
     }
 
-    // Tests if items can be filtered by item group.
+    // Verifies that filtering by item group returns only matching items.
     [Fact]
     public async Task GetItems_FilterByItemGroup_ReturnsMatchingItems()
     {
         await using var db = CreateDatabase();
 
-        // Add items with different group IDs.
         var first = NewItem(1);
         var second = NewItem(2);
         second.ItemGroupId = 2;
@@ -352,7 +347,6 @@ public class ItemsControllerTests
         var controller = new ItemsController(db);
         var action = await controller.GetItems(null, 1, null, null);
 
-        // Check if only the matching item is returned.
         var result = Assert.IsType<OkObjectResult>(action.Result);
         var items = Assert.IsAssignableFrom<IEnumerable<Item>>(result.Value);
 
@@ -360,13 +354,12 @@ public class ItemsControllerTests
         Assert.Equal(1, items.First().Id);
     }
 
-    // Tests if items can be filtered by item type.
+    // Verifies that filtering by item type returns only matching items.
     [Fact]
     public async Task GetItems_FilterByItemType_ReturnsMatchingItems()
     {
         await using var db = CreateDatabase();
 
-        // Add items with different type IDs.
         var first = NewItem(1);
         var second = NewItem(2);
         second.ItemTypeId = 2;
@@ -377,7 +370,6 @@ public class ItemsControllerTests
         var controller = new ItemsController(db);
         var action = await controller.GetItems(null, null, 1, null);
 
-        // Check if only the matching item is returned.
         var result = Assert.IsType<OkObjectResult>(action.Result);
         var items = Assert.IsAssignableFrom<IEnumerable<Item>>(result.Value);
 
@@ -385,13 +377,12 @@ public class ItemsControllerTests
         Assert.Equal(1, items.First().Id);
     }
 
-    // Tests if items can be filtered by supplier.
+    // Verifies that filtering by supplier returns only matching items.
     [Fact]
     public async Task GetItems_FilterBySupplier_ReturnsMatchingItems()
     {
         await using var db = CreateDatabase();
 
-        // Add items with different supplier IDs.
         var first = NewItem(1);
         var second = NewItem(2);
         second.SupplierId = 2;
@@ -402,7 +393,6 @@ public class ItemsControllerTests
         var controller = new ItemsController(db);
         var action = await controller.GetItems(null, null, null, 1);
 
-        // Check if only the matching item is returned.
         var result = Assert.IsType<OkObjectResult>(action.Result);
         var items = Assert.IsAssignableFrom<IEnumerable<Item>>(result.Value);
 
@@ -410,7 +400,7 @@ public class ItemsControllerTests
         Assert.Equal(1, items.First().Id);
     }
 
-    // Tests if an existing item can be found by ID.
+    // Verifies that an existing item can be retrieved by ID.
     [Fact]
     public async Task GetItem_ReturnsExistingItem()
     {
@@ -421,7 +411,6 @@ public class ItemsControllerTests
         var controller = new ItemsController(db);
         var action = await controller.GetItem(1);
 
-        // Check if the correct item is returned.
         var result = Assert.IsType<OkObjectResult>(action.Result);
         var item = Assert.IsType<Item>(result.Value);
 
@@ -429,7 +418,7 @@ public class ItemsControllerTests
         Assert.Equal("Test Item", item.Description);
     }
 
-    // Tests if an unknown item ID returns 404.
+    // Verifies that requesting an unknown item ID returns Not Found.
     [Fact]
     public async Task GetItem_UnknownId_ReturnsNotFound()
     {
@@ -438,17 +427,15 @@ public class ItemsControllerTests
 
         var action = await controller.GetItem(999);
 
-        // Check if the controller returns NotFound.
         Assert.IsType<NotFoundResult>(action.Result);
     }
 
-    // Tests if all inventory records for an item are returned.
+    // Verifies that only inventory records belonging to the requested item are returned.
     [Fact]
     public async Task GetInventoriesForItem_ReturnsMatchingInventories()
     {
         await using var db = CreateDatabase();
 
-        // Add two items and inventory records for both.
         db.Items.AddRange(NewItem(1), NewItem(2));
         db.Inventories.AddRange(
             NewInventory(1, 1),
@@ -460,7 +447,6 @@ public class ItemsControllerTests
         var controller = new ItemsController(db);
         var action = await controller.GetInventoriesForItem(1);
 
-        // Check if only inventory records for item 1 are returned.
         var result = Assert.IsType<OkObjectResult>(action.Result);
         var inventories = Assert.IsAssignableFrom<IEnumerable<Inventory>>(result.Value);
 
@@ -468,7 +454,94 @@ public class ItemsControllerTests
         Assert.All(inventories, inventory => Assert.Equal(1, inventory.ItemId));
     }
 
-    // Tests if inventory lookup for an unknown item returns 404.
+    // Verifies that inventory pagination returns the requested page.
+    [Fact]
+    public async Task GetInventoriesForItem_ReturnsRequestedPage()
+    {
+        await using var db = CreateDatabase();
+
+        db.Items.Add(NewItem(1));
+        db.Inventories.AddRange(
+            NewInventory(1, 1),
+            NewInventory(1, 2),
+            NewInventory(1, 3));
+
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetInventoriesForItem(1, page: 2, size: 1);
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var inventories = Assert.IsAssignableFrom<IEnumerable<Inventory>>(result.Value);
+
+        var inventory = Assert.Single(inventories);
+        Assert.Equal(2, inventory.LocationId);
+    }
+
+    // Verifies that inventory records can be sorted by location ID in descending order.
+    [Fact]
+    public async Task GetInventoriesForItem_SortDescending_ReturnsDescendingLocationIds()
+    {
+        await using var db = CreateDatabase();
+
+        db.Items.Add(NewItem(1));
+        db.Inventories.AddRange(
+            NewInventory(1, 1),
+            NewInventory(1, 2),
+            NewInventory(1, 3));
+
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetInventoriesForItem(
+            1, sort: "desc", sortBy: "locationId");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var inventories = Assert.IsAssignableFrom<IEnumerable<Inventory>>(result.Value);
+
+        Assert.Equal(new[] { 3, 2, 1 }, inventories.Select(x => x.LocationId));
+    }
+
+    // Verifies that invalid pagination parameters for inventory return Bad Request.
+    [Theory]
+    [InlineData(0, 20)]
+    [InlineData(1, 101)]
+    public async Task GetInventoriesForItem_InvalidPagination_ReturnsBadRequest(
+        int page, int size)
+    {
+        await using var db = CreateDatabase();
+
+        db.Items.Add(NewItem(1));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetInventoriesForItem(
+            1, page: page, size: size);
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Verifies that unsupported inventory sorting parameters return Bad Request.
+    [Theory]
+    [InlineData("random", "id")]
+    [InlineData("asc", "name")]
+    public async Task GetInventoriesForItem_InvalidSortParameters_ReturnsBadRequest(
+        string sort, string sortBy)
+    {
+        await using var db = CreateDatabase();
+
+        db.Items.Add(NewItem(1));
+        db.Inventories.Add(NewInventory(1, 1));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetInventoriesForItem(
+            1, sort: sort, sortBy: sortBy);
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Verifies that requesting inventory for an unknown item returns Not Found.
     [Fact]
     public async Task GetInventoriesForItem_UnknownId_ReturnsNotFound()
     {
@@ -477,17 +550,15 @@ public class ItemsControllerTests
 
         var action = await controller.GetInventoriesForItem(999);
 
-        // Check if the controller returns NotFound.
         Assert.IsType<NotFoundResult>(action.Result);
     }
 
-    // Tests if inventory totals are calculated correctly.
+    // Verifies that inventory totals are calculated correctly for an item.
     [Fact]
     public async Task GetInventoryTotalsForItem_ReturnsCorrectTotals()
     {
         await using var db = CreateDatabase();
 
-        // Add an item with two inventory records.
         db.Items.Add(NewItem(1));
         db.Inventories.AddRange(
             NewInventory(1, 1),
@@ -506,7 +577,6 @@ public class ItemsControllerTests
         var controller = new ItemsController(db);
         var result = await controller.GetInventoryTotalsForItem(1);
 
-        // Check the calculated stock totals.
         var response = Assert.IsType<OkObjectResult>(result);
         Assert.NotNull(response.Value);
 
@@ -525,7 +595,7 @@ public class ItemsControllerTests
             .GetProperty("total_available")!.GetValue(totals)!);
     }
 
-    // Tests if inventory totals for an unknown item return 404.
+    // Verifies that requesting inventory totals for an unknown item returns Not Found.
     [Fact]
     public async Task GetInventoryTotalsForItem_UnknownId_ReturnsNotFound()
     {
@@ -534,17 +604,15 @@ public class ItemsControllerTests
 
         var result = await controller.GetInventoryTotalsForItem(999);
 
-        // Check if the controller returns NotFound.
         Assert.IsType<NotFoundResult>(result);
     }
 
-    // Tests if item IDs can be retrieved by item line.
+    // Verifies that the endpoint returns the IDs of items belonging to the requested item line.
     [Fact]
     public async Task GetItemsForItemLine_ReturnsMatchingItemIds()
     {
         await using var db = CreateDatabase();
 
-        // Add items with different item line IDs.
         var first = NewItem(1);
         var second = NewItem(2);
         second.ItemLineId = 2;
@@ -555,20 +623,92 @@ public class ItemsControllerTests
         var controller = new ItemsController(db);
         var action = await controller.GetItemsForItemLine(1);
 
-        // Check if only the matching item ID is returned.
         var result = Assert.IsType<OkObjectResult>(action.Result);
         var itemIds = Assert.IsAssignableFrom<IEnumerable<int>>(result.Value);
 
         Assert.Equal(new[] { 1 }, itemIds);
     }
 
-    // Tests if item IDs can be retrieved by item group.
+    // Verifies that pagination returns the requested item IDs for an item line.
+    [Fact]
+    public async Task GetItemsForItemLine_ReturnsRequestedPage()
+    {
+        await using var db = CreateDatabase();
+
+        db.Items.AddRange(NewItem(1), NewItem(2), NewItem(3));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetItemsForItemLine(1, page: 2, size: 1);
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var itemIds = Assert.IsAssignableFrom<IEnumerable<int>>(result.Value);
+
+        Assert.Equal(new[] { 2 }, itemIds);
+    }
+
+    // Verifies that item IDs for an item line can be sorted in descending order.
+    [Fact]
+    public async Task GetItemsForItemLine_SortDescending_ReturnsDescendingIds()
+    {
+        await using var db = CreateDatabase();
+
+        db.Items.AddRange(NewItem(1), NewItem(2), NewItem(3));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetItemsForItemLine(1, sort: "desc");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var itemIds = Assert.IsAssignableFrom<IEnumerable<int>>(result.Value);
+
+        Assert.Equal(new[] { 3, 2, 1 }, itemIds);
+    }
+
+    // Verifies that invalid pagination parameters for an item line return Bad Request.
+    [Theory]
+    [InlineData(0, 20)]
+    [InlineData(1, 101)]
+    public async Task GetItemsForItemLine_InvalidPagination_ReturnsBadRequest(
+        int page, int size)
+    {
+        await using var db = CreateDatabase();
+
+        db.Items.Add(NewItem(1));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetItemsForItemLine(
+            1, page: page, size: size);
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Verifies that unsupported sorting parameters for an item line return Bad Request.
+    [Theory]
+    [InlineData("random", "id")]
+    [InlineData("asc", "name")]
+    public async Task GetItemsForItemLine_InvalidSortParameters_ReturnsBadRequest(
+        string sort, string sortBy)
+    {
+        await using var db = CreateDatabase();
+
+        db.Items.Add(NewItem(1));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetItemsForItemLine(
+            1, sort: sort, sortBy: sortBy);
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Verifies that the endpoint returns the IDs of items belonging to the requested item group.
     [Fact]
     public async Task GetItemsItemGroup_ReturnsMatchingItemIds()
     {
         await using var db = CreateDatabase();
 
-        // Add items with different item group IDs.
         var first = NewItem(1);
         var second = NewItem(2);
         second.ItemGroupId = 2;
@@ -579,20 +719,88 @@ public class ItemsControllerTests
         var controller = new ItemsController(db);
         var action = await controller.GetItemsItemGroup(1);
 
-        // Check if only the matching item ID is returned.
         var result = Assert.IsType<OkObjectResult>(action.Result);
         var itemIds = Assert.IsAssignableFrom<IEnumerable<int>>(result.Value);
 
         Assert.Equal(new[] { 1 }, itemIds);
     }
 
-    // Tests if item IDs can be retrieved by item type.
+    // Verifies that pagination returns the requested item IDs for an item group.
+    [Fact]
+    public async Task GetItemsItemGroup_ReturnsRequestedPage()
+    {
+        await using var db = CreateDatabase();
+        db.Items.AddRange(NewItem(1), NewItem(2), NewItem(3));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetItemsItemGroup(1, page: 2, size: 1);
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var itemIds = Assert.IsAssignableFrom<IEnumerable<int>>(result.Value);
+
+        Assert.Equal(new[] { 2 }, itemIds);
+    }
+
+    // Verifies that item IDs for an item group can be sorted in descending order.
+    [Fact]
+    public async Task GetItemsItemGroup_SortDescending_ReturnsDescendingIds()
+    {
+        await using var db = CreateDatabase();
+        db.Items.AddRange(NewItem(1), NewItem(2), NewItem(3));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetItemsItemGroup(1, sort: "desc");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var itemIds = Assert.IsAssignableFrom<IEnumerable<int>>(result.Value);
+
+        Assert.Equal(new[] { 3, 2, 1 }, itemIds);
+    }
+
+    // Verifies that invalid pagination parameters for an item group return Bad Request.
+    [Theory]
+    [InlineData(0, 20)]
+    [InlineData(1, 101)]
+    public async Task GetItemsItemGroup_InvalidPagination_ReturnsBadRequest(
+        int page, int size)
+    {
+        await using var db = CreateDatabase();
+        db.Items.Add(NewItem(1));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetItemsItemGroup(
+            1, page: page, size: size);
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Verifies that unsupported sorting parameters for an item group return Bad Request.
+    [Theory]
+    [InlineData("random", "id")]
+    [InlineData("asc", "name")]
+    public async Task GetItemsItemGroup_InvalidSortParameters_ReturnsBadRequest(
+        string sort, string sortBy)
+    {
+        await using var db = CreateDatabase();
+        db.Items.Add(NewItem(1));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetItemsItemGroup(
+            1, sort: sort, sortBy: sortBy);
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Verifies that the endpoint returns the IDs of items belonging to the requested item type.
     [Fact]
     public async Task GetItemsForItemType_ReturnsMatchingItemIds()
     {
         await using var db = CreateDatabase();
 
-        // Add items with different item type IDs.
         var first = NewItem(1);
         var second = NewItem(2);
         second.ItemTypeId = 2;
@@ -603,20 +811,88 @@ public class ItemsControllerTests
         var controller = new ItemsController(db);
         var action = await controller.GetItemsForItemType(1);
 
-        // Check if only the matching item ID is returned.
         var result = Assert.IsType<OkObjectResult>(action.Result);
         var itemIds = Assert.IsAssignableFrom<IEnumerable<int>>(result.Value);
 
         Assert.Equal(new[] { 1 }, itemIds);
     }
 
-    // Tests if all items for a supplier are returned.
+    // Verifies that pagination returns the requested item IDs for an item type.
+    [Fact]
+    public async Task GetItemsForItemType_ReturnsRequestedPage()
+    {
+        await using var db = CreateDatabase();
+        db.Items.AddRange(NewItem(1), NewItem(2), NewItem(3));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetItemsForItemType(1, page: 2, size: 1);
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var itemIds = Assert.IsAssignableFrom<IEnumerable<int>>(result.Value);
+
+        Assert.Equal(new[] { 2 }, itemIds);
+    }
+
+    // Verifies that item IDs for an item type can be sorted in descending order.
+    [Fact]
+    public async Task GetItemsForItemType_SortDescending_ReturnsDescendingIds()
+    {
+        await using var db = CreateDatabase();
+        db.Items.AddRange(NewItem(1), NewItem(2), NewItem(3));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetItemsForItemType(1, sort: "desc");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var itemIds = Assert.IsAssignableFrom<IEnumerable<int>>(result.Value);
+
+        Assert.Equal(new[] { 3, 2, 1 }, itemIds);
+    }
+
+    // Verifies that invalid pagination parameters for an item type return Bad Request.
+    [Theory]
+    [InlineData(0, 20)]
+    [InlineData(1, 101)]
+    public async Task GetItemsForItemType_InvalidPagination_ReturnsBadRequest(
+        int page, int size)
+    {
+        await using var db = CreateDatabase();
+        db.Items.Add(NewItem(1));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetItemsForItemType(
+            1, page: page, size: size);
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Verifies that unsupported sorting parameters for an item type return Bad Request.
+    [Theory]
+    [InlineData("random", "id")]
+    [InlineData("asc", "name")]
+    public async Task GetItemsForItemType_InvalidSortParameters_ReturnsBadRequest(
+        string sort, string sortBy)
+    {
+        await using var db = CreateDatabase();
+        db.Items.Add(NewItem(1));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetItemsForItemType(
+            1, sort: sort, sortBy: sortBy);
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Verifies that filtering by supplier returns only items belonging to that supplier.
     [Fact]
     public async Task GetItemsForSupplier_ReturnsMatchingItems()
     {
         await using var db = CreateDatabase();
 
-        // Add items with different supplier IDs.
         var first = NewItem(1);
         var second = NewItem(2);
         second.SupplierId = 2;
@@ -627,7 +903,6 @@ public class ItemsControllerTests
         var controller = new ItemsController(db);
         var action = await controller.GetItemsForSupplier(1);
 
-        // Check if only the matching supplier items are returned.
         var result = Assert.IsType<OkObjectResult>(action.Result);
         var items = Assert.IsAssignableFrom<IEnumerable<Item>>(result.Value);
 
@@ -635,7 +910,77 @@ public class ItemsControllerTests
         Assert.Equal(1, items.First().Id);
     }
 
-    // Tests if a new item can be created.
+    // Verifies that pagination returns the requested items for a supplier.
+    [Fact]
+    public async Task GetItemsForSupplier_ReturnsRequestedPage()
+    {
+        await using var db = CreateDatabase();
+        db.Items.AddRange(NewItem(1), NewItem(2), NewItem(3));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetItemsForSupplier(1, page: 2, size: 1);
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var items = Assert.IsAssignableFrom<IEnumerable<Item>>(result.Value);
+
+        Assert.Equal(new[] { 2 }, items.Select(item => item.Id));
+    }
+
+    // Verifies that items for a supplier can be sorted in descending order.
+    [Fact]
+    public async Task GetItemsForSupplier_SortDescending_ReturnsDescendingIds()
+    {
+        await using var db = CreateDatabase();
+        db.Items.AddRange(NewItem(1), NewItem(2), NewItem(3));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetItemsForSupplier(1, sort: "desc");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var items = Assert.IsAssignableFrom<IEnumerable<Item>>(result.Value);
+
+        Assert.Equal(new[] { 3, 2, 1 }, items.Select(item => item.Id));
+    }
+
+    // Verifies that invalid pagination parameters for a supplier return Bad Request.
+    [Theory]
+    [InlineData(0, 20)]
+    [InlineData(1, 101)]
+    public async Task GetItemsForSupplier_InvalidPagination_ReturnsBadRequest(
+        int page, int size)
+    {
+        await using var db = CreateDatabase();
+        db.Items.Add(NewItem(1));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetItemsForSupplier(
+            1, page: page, size: size);
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Verifies that unsupported sorting parameters for a supplier return Bad Request.
+    [Theory]
+    [InlineData("random", "id")]
+    [InlineData("asc", "name")]
+    public async Task GetItemsForSupplier_InvalidSortParameters_ReturnsBadRequest(
+        string sort, string sortBy)
+    {
+        await using var db = CreateDatabase();
+        db.Items.Add(NewItem(1));
+        await db.SaveChangesAsync();
+
+        var controller = new ItemsController(db);
+        var action = await controller.GetItemsForSupplier(
+            1, sort: sort, sortBy: sortBy);
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Verifies that a new item can be created and returns HTTP 201 Created.
     [Fact]
     public async Task AddItem_CreatesRecordAndReturns201()
     {
@@ -644,11 +989,9 @@ public class ItemsControllerTests
 
         var result = await controller.AddItem(NewItem());
 
-        // Check if the controller returns HTTP 201 Created.
         var created = Assert.IsType<ObjectResult>(result.Result);
         Assert.Equal(201, created.StatusCode);
 
-        // Check if the item was saved with timestamps.
         var item = await db.Items.SingleAsync();
 
         Assert.Equal(1, item.Id);
@@ -657,7 +1000,7 @@ public class ItemsControllerTests
         Assert.True(item.UpdatedAt > DateTimeOffset.MinValue);
     }
 
-    // Tests if an existing item can be updated.
+    // Verifies that an existing item can be updated with new values.
     [Fact]
     public async Task UpdateItem_UpdatesExistingRecord()
     {
@@ -667,7 +1010,6 @@ public class ItemsControllerTests
 
         var controller = new ItemsController(db);
 
-        // Change some item properties.
         var updated = NewItem(1);
         updated.Description = "Updated Item";
         updated.Code = "ITEM-UPDATED";
@@ -675,7 +1017,6 @@ public class ItemsControllerTests
 
         var result = await controller.UpdateItem(1, updated);
 
-        // Check if the updated item is returned.
         var response = Assert.IsType<OkObjectResult>(result);
         var item = Assert.IsType<Item>(response.Value);
 
@@ -684,7 +1025,7 @@ public class ItemsControllerTests
         Assert.Equal(2, item.SupplierId);
     }
 
-    // Tests if updating an unknown item returns 404.
+    // Verifies that updating an item that does not exist returns Not Found.
     [Fact]
     public async Task UpdateItem_UnknownId_ReturnsNotFound()
     {
@@ -693,12 +1034,11 @@ public class ItemsControllerTests
 
         var result = await controller.UpdateItem(999, NewItem(999));
 
-        // Check if no item was created.
         Assert.IsType<NotFoundResult>(result);
         Assert.Empty(await db.Items.ToListAsync());
     }
 
-    // Tests if an existing item can be deleted.
+    // Verifies that an existing item can be deleted.
     [Fact]
     public async Task DeleteItem_RemovesRecord()
     {
@@ -709,12 +1049,11 @@ public class ItemsControllerTests
         var controller = new ItemsController(db);
         var result = await controller.DeleteItem(1);
 
-        // Check if the item was deleted successfully.
         Assert.IsType<OkResult>(result);
         Assert.Empty(await db.Items.ToListAsync());
     }
 
-    // Tests if deleting an unknown item returns 404.
+    // Verifies that deleting an item that does not exist returns Not Found.
     [Fact]
     public async Task DeleteItem_UnknownId_ReturnsNotFound()
     {
@@ -723,7 +1062,6 @@ public class ItemsControllerTests
 
         var result = await controller.DeleteItem(999);
 
-        // Check if the controller returns NotFound.
         Assert.IsType<NotFoundResult>(result);
     }
 }
