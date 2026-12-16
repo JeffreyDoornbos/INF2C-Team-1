@@ -53,7 +53,7 @@ public class ClientsSuppliersTests
         var controller = new ClientsController(db);
 
         var result = Assert.IsType<OkObjectResult>(
-            await controller.GetClients(CancellationToken.None));
+            await controller.GetClients(ct: CancellationToken.None));
 
         var clients = Assert.IsAssignableFrom<IEnumerable<Client>>(result.Value);
         Assert.Empty(clients);
@@ -266,3 +266,4 @@ public class ClientsSuppliersTests
         Assert.IsType<OkResult>(result);
     }
 }
+
