@@ -69,7 +69,7 @@ public sealed class AccountManagementTests(PostgresFixture fixture)
     {
         var target = await Seed(expectedRole);
         using var client = Client((await Seed(actorRole)).Key);
-        using var response = await client.GetAsync("/api/v1/accounts");
+        using var response = await client.GetAsync("/api/v1/accounts?size=100");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var raw = await response.Content.ReadAsStringAsync();
         using var json = JsonDocument.Parse(raw);
