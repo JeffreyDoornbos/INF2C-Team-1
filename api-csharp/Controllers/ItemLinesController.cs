@@ -1,5 +1,6 @@
 using CargoHub.Api.Data;
 using CargoHub.Api.Domain;
+using CargoHub.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -17,13 +18,59 @@ public class ItemLinesController : ControllerBase
         _context = context;
     }
 
+    /// <summary>
+    /// Gets item lines with pagination, date filtering and sorting.
+    /// </summary>
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<ItemLine>>> GetItemLines()
+    public async Task<ActionResult<IEnumerable<ItemLine>>> GetItemLines(
+        int page = 1,
+        int size = 20,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        string sort = "asc",
+        string sortBy = "id",
+        CancellationToken ct = default)
     {
-        var records = await _context.ItemLines
-            .AsNoTracking()
-            .OrderBy(record => record.Id)
-            .ToListAsync();
+        var validationError = ListQueryOptions.Validate(page, size, from, to);
+        if (validationError is not null)
+            return BadRequest(new { error = validationError });
+
+        if (!ListQueryOptions.IsValidSortDirection(sort))
+            return BadRequest(new { error = "The sort parameter must be 'asc' or 'desc'." });
+
+        var query = _context.ItemLines.AsNoTracking();
+
+        if (from.HasValue)
+        {
+            var fromDate = ListQueryOptions.StartOfUtcDay(from.Value);
+            query = query.Where(record => record.UpdatedAt >= fromDate);
+        }
+
+        if (to.HasValue)
+        {
+            var toDate = ListQueryOptions.StartOfNextUtcDay(to.Value);
+            query = query.Where(record => record.UpdatedAt < toDate);
+        }
+
+        var descending = ListQueryOptions.IsDescending(sort);
+
+        query = sortBy.ToLowerInvariant() switch
+        {
+            "id" => descending ? query.OrderByDescending(record => record.Id) : query.OrderBy(record => record.Id),
+            "name" => descending ? query.OrderByDescending(record => record.Name).ThenBy(record => record.Id) : query.OrderBy(record => record.Name).ThenBy(record => record.Id),
+            "description" => descending ? query.OrderByDescending(record => record.Description).ThenBy(record => record.Id) : query.OrderBy(record => record.Description).ThenBy(record => record.Id),
+            "createdat" => descending ? query.OrderByDescending(record => record.CreatedAt).ThenBy(record => record.Id) : query.OrderBy(record => record.CreatedAt).ThenBy(record => record.Id),
+            "updatedat" => descending ? query.OrderByDescending(record => record.UpdatedAt).ThenBy(record => record.Id) : query.OrderBy(record => record.UpdatedAt).ThenBy(record => record.Id),
+            _ => null
+        };
+
+        if (query is null)
+            return BadRequest(new { error = "The sortBy parameter is not supported." });
+
+        var records = await query
+            .Skip(ListQueryOptions.GetOffset(page, size))
+            .Take(size)
+            .ToListAsync(ct);
 
         return Ok(records);
     }
