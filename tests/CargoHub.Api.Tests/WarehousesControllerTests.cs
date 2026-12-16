@@ -63,6 +63,157 @@ public class WarehousesControllerTests
         Assert.Equal(2, warehouses.Count());
     }
 
+
+    // Tests if warehouse pagination returns only the requested page.
+    [Fact]
+    public async Task GetWarehouses_ReturnsRequestedPage()
+    {
+        await using var db = CreateDatabase();
+
+        db.Warehouses.AddRange(
+            NewWarehouse(1),
+            NewWarehouse(2),
+            NewWarehouse(3));
+
+        await db.SaveChangesAsync();
+
+        var controller = new WarehousesController(db);
+        var action = await controller.GetWarehouses(page: 2, size: 1);
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var warehouses = Assert.IsAssignableFrom<IEnumerable<Warehouse>>(result.Value);
+
+        var warehouse = Assert.Single(warehouses);
+        Assert.Equal(2, warehouse.Id);
+    }
+
+    // Tests if warehouses can be filtered by an inclusive UpdatedAt date range.
+    [Fact]
+    public async Task GetWarehouses_DateFilter_ReturnsMatchingRecords()
+    {
+        await using var db = CreateDatabase();
+
+        var first = NewWarehouse(1);
+        first.UpdatedAt = new DateTimeOffset(2025, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+        var second = NewWarehouse(2);
+        second.UpdatedAt = new DateTimeOffset(2025, 1, 2, 12, 0, 0, TimeSpan.Zero);
+
+        var third = NewWarehouse(3);
+        third.UpdatedAt = new DateTimeOffset(2025, 1, 3, 12, 0, 0, TimeSpan.Zero);
+
+        db.Warehouses.AddRange(first, second, third);
+        await db.SaveChangesAsync();
+
+        var controller = new WarehousesController(db);
+        var action = await controller.GetWarehouses(
+            from: new DateOnly(2025, 1, 2),
+            to: new DateOnly(2025, 1, 2));
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var warehouses = Assert.IsAssignableFrom<IEnumerable<Warehouse>>(result.Value);
+
+        var warehouse = Assert.Single(warehouses);
+        Assert.Equal(2, warehouse.Id);
+    }
+
+    // Tests if warehouses can be sorted by ID in ascending order.
+    [Fact]
+    public async Task GetWarehouses_SortsByIdAscending()
+    {
+        await using var db = CreateDatabase();
+
+        db.Warehouses.AddRange(
+            NewWarehouse(3),
+            NewWarehouse(1),
+            NewWarehouse(2));
+
+        await db.SaveChangesAsync();
+
+        var controller = new WarehousesController(db);
+        var action = await controller.GetWarehouses(sort: "asc", sortBy: "id");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var warehouses = Assert.IsAssignableFrom<IEnumerable<Warehouse>>(result.Value);
+
+        Assert.Equal(new[] { 1, 2, 3 }, warehouses.Select(x => x.Id));
+    }
+
+    // Tests if warehouses can be sorted by ID in descending order.
+    [Fact]
+    public async Task GetWarehouses_SortsByIdDescending()
+    {
+        await using var db = CreateDatabase();
+
+        db.Warehouses.AddRange(
+            NewWarehouse(1),
+            NewWarehouse(3),
+            NewWarehouse(2));
+
+        await db.SaveChangesAsync();
+
+        var controller = new WarehousesController(db);
+        var action = await controller.GetWarehouses(sort: "desc", sortBy: "id");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var warehouses = Assert.IsAssignableFrom<IEnumerable<Warehouse>>(result.Value);
+
+        Assert.Equal(new[] { 3, 2, 1 }, warehouses.Select(x => x.Id));
+    }
+
+    // Tests if invalid pagination parameters return HTTP 400.
+    [Theory]
+    [InlineData(0, 20)]
+    [InlineData(1, 101)]
+    public async Task GetWarehouses_InvalidPagination_ReturnsBadRequest(int page, int size)
+    {
+        await using var db = CreateDatabase();
+
+        var controller = new WarehousesController(db);
+        var action = await controller.GetWarehouses(page: page, size: size);
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Tests if an invalid date range returns HTTP 400.
+    [Fact]
+    public async Task GetWarehouses_InvalidDateRange_ReturnsBadRequest()
+    {
+        await using var db = CreateDatabase();
+
+        var controller = new WarehousesController(db);
+        var action = await controller.GetWarehouses(
+            from: new DateOnly(2025, 2, 1),
+            to: new DateOnly(2025, 1, 1));
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Tests if an invalid sort direction returns HTTP 400.
+    [Fact]
+    public async Task GetWarehouses_InvalidSortDirection_ReturnsBadRequest()
+    {
+        await using var db = CreateDatabase();
+
+        var controller = new WarehousesController(db);
+        var action = await controller.GetWarehouses(sort: "random");
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Tests if an unsupported sort field returns HTTP 400.
+    [Fact]
+    public async Task GetWarehouses_InvalidSortField_ReturnsBadRequest()
+    {
+        await using var db = CreateDatabase();
+
+        var controller = new WarehousesController(db);
+        var action = await controller.GetWarehouses(sortBy: "password");
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+
     // Tests if an existing warehouse can be found by ID.
     [Fact]
     public async Task GetWarehouse_ReturnsExistingWarehouse()
@@ -121,6 +272,103 @@ public class WarehousesControllerTests
         Assert.Equal(2, locations.Count());
         Assert.All(locations, location => Assert.Equal(1, location.WarehouseId));
     }
+
+
+    // Tests if pagination returns only the requested locations of a warehouse.
+    [Fact]
+    public async Task GetLocationsInWarehouse_ReturnsRequestedPage()
+    {
+        await using var db = CreateDatabase();
+
+        db.Warehouses.Add(NewWarehouse(1));
+        db.Locations.AddRange(
+            NewLocation(1, 1),
+            NewLocation(2, 1),
+            NewLocation(3, 1));
+
+        await db.SaveChangesAsync();
+
+        var controller = new WarehousesController(db);
+        var action = await controller.GetLocationsInWarehouse(1, page: 2, size: 1);
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var locations = Assert.IsAssignableFrom<IEnumerable<Location>>(result.Value);
+
+        var location = Assert.Single(locations);
+        Assert.Equal(2, location.Id);
+        Assert.Equal(1, location.WarehouseId);
+    }
+
+    // Tests if locations in a warehouse can be sorted in descending order.
+    [Fact]
+    public async Task GetLocationsInWarehouse_SortsByIdDescending()
+    {
+        await using var db = CreateDatabase();
+
+        db.Warehouses.Add(NewWarehouse(1));
+        db.Locations.AddRange(
+            NewLocation(1, 1),
+            NewLocation(3, 1),
+            NewLocation(2, 1));
+
+        await db.SaveChangesAsync();
+
+        var controller = new WarehousesController(db);
+        var action = await controller.GetLocationsInWarehouse(1, sort: "desc", sortBy: "id");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var locations = Assert.IsAssignableFrom<IEnumerable<Location>>(result.Value);
+
+        Assert.Equal(new[] { 3, 2, 1 }, locations.Select(x => x.Id));
+    }
+
+    // Tests if invalid pagination parameters return HTTP 400 for warehouse locations.
+    [Theory]
+    [InlineData(0, 20)]
+    [InlineData(1, 101)]
+    public async Task GetLocationsInWarehouse_InvalidPagination_ReturnsBadRequest(int page, int size)
+    {
+        await using var db = CreateDatabase();
+
+        db.Warehouses.Add(NewWarehouse(1));
+        await db.SaveChangesAsync();
+
+        var controller = new WarehousesController(db);
+        var action = await controller.GetLocationsInWarehouse(1, page: page, size: size);
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Tests if an invalid sort direction returns HTTP 400 for warehouse locations.
+    [Fact]
+    public async Task GetLocationsInWarehouse_InvalidSortDirection_ReturnsBadRequest()
+    {
+        await using var db = CreateDatabase();
+
+        db.Warehouses.Add(NewWarehouse(1));
+        await db.SaveChangesAsync();
+
+        var controller = new WarehousesController(db);
+        var action = await controller.GetLocationsInWarehouse(1, sort: "random");
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Tests if an unsupported sort field returns HTTP 400 for warehouse locations.
+    [Fact]
+    public async Task GetLocationsInWarehouse_InvalidSortField_ReturnsBadRequest()
+    {
+        await using var db = CreateDatabase();
+
+        db.Warehouses.Add(NewWarehouse(1));
+        await db.SaveChangesAsync();
+
+        var controller = new WarehousesController(db);
+        var action = await controller.GetLocationsInWarehouse(1, sortBy: "password");
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
 
     // Tests if location lookup for an unknown warehouse returns 404.
     [Fact]
