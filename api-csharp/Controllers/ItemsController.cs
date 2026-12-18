@@ -1,4 +1,3 @@
-
 using CargoHub.Api.Data;
 using CargoHub.Api.Domain;
 using CargoHub.Api.Services;
@@ -19,7 +18,19 @@ public class ItemsController : ControllerBase
         _context = context;
     }
 
-    // GET /api/v1/items - Retrieve items with optional filtering and pagination
+    /// <summary>
+    /// Haalt artikelen op met optionele filters, paginering en sortering.
+    /// </summary>
+    /// <param name="itemLineId">Filter op artikelregel-ID.</param>
+    /// <param name="itemGroupId">Filter op artikelgroep-ID.</param>
+    /// <param name="itemTypeId">Filter op artikeltype-ID.</param>
+    /// <param name="supplierId">Filter op leverancier-ID.</param>
+    /// <param name="page">Paginanummer, begint bij 1. Standaard: 1.</param>
+    /// <param name="size">Aantal resultaten per pagina (1 t/m 100). Standaard: 20.</param>
+    /// <param name="from">Optionele begindatum (YYYY-MM-DD), inclusief. Filtert op updated_at.</param>
+    /// <param name="to">Optionele einddatum (YYYY-MM-DD), inclusief. Filtert op updated_at.</param>
+    /// <param name="sort">Sorteerrichting: asc of desc. Standaard: asc.</param>
+    /// <param name="sortBy">Sorteerveld: id, code, createdAt of updatedAt. Standaard: id.</param>
     [HttpGet("api/v1/items")]
     public async Task<ActionResult<IEnumerable<Item>>> GetItems(
         [FromQuery(Name = "item_line")] int? itemLineId,

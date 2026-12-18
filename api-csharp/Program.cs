@@ -141,6 +141,7 @@ builder.Services.AddOptions<AuditOptions>()
 builder.Services.AddSingleton<AuditLogReader>();
 
 var app = builder.Build();
+app.UseStaticFiles();
 // NFR-5: Validate database protection before starting the API.
 await PiiStartupValidator.ValidateAsync(app.Configuration);
 
@@ -165,14 +166,18 @@ app.UseMiddleware<AccessLogMiddleware>();
 
 if (app.Configuration.GetValue<bool?>("Swagger:Enabled") ?? app.Environment.IsDevelopment())
 {
-    app.UseSwagger(options => options.RouteTemplate = $"{swaggerPrefix}/{{documentName}}/swagger.json");
+    app.UseSwagger(options =>
+        options.RouteTemplate = $"{swaggerPrefix}/{{documentName}}/swagger.json");
+
     app.UseSwaggerUI(options =>
-    {
-        options.RoutePrefix = swaggerPrefix;
-        options.SwaggerEndpoint($"{apiVersion}/swagger.json", $"CargoHub API {apiVersion}");
-        options.DisplayRequestDuration();
-        options.EnableFilter();
-    });
+{
+    options.RoutePrefix = swaggerPrefix;
+    options.SwaggerEndpoint($"{apiVersion}/swagger.json", $"CargoHub API {apiVersion}");
+    options.DisplayRequestDuration();
+    options.EnableFilter();
+
+    options.InjectStylesheet("/swagger-ui/custom.css");
+});
 }
 
 // NFR-5: Prevent caching of sensitive API responses.
