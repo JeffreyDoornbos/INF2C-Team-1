@@ -24,7 +24,7 @@ public sealed class PrivacyConsoleLoggerProvider(TextWriter output) : ILoggerPro
                 timestamp = DateTimeOffset.UtcNow.ToString("O"),
                 level = logLevel.ToString(),
                 event_id = eventId.Id,
-                code = eventId.Id == 7401 ? "access_log_write_failed" : "operational_event"
+                code = eventId.Id switch { 7401 => "access_log_write_failed", 2301 => "performance_log_write_failed", 2302 => "performance_cleanup_failed", 2303 => "performance_notification_failed", _ => "operational_event" }
             });
             lock (owner._gate) owner._output.WriteLine(line);
         }

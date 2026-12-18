@@ -1,3 +1,4 @@
+using CargoHub.Api.Performance;
 using CargoHub.Api.Auditing;
 using CargoHub.Api.AccessLogging;
 using System.Text.Json;
@@ -84,6 +85,8 @@ builder.Services.AddAuthentication(ApiKeyAuthenticationHandler.SchemeName)
 builder.Services.AddAuthorization(options => options.AddPolicy(AccessRules.Policy,
         policy => policy.RequireAuthenticatedUser().AddRequirements(new CargoHubAccessRequirement())));
 builder.Services.AddSingleton<IAuthorizationHandler, CargoHubAccessHandler>();
+// NFR-4: Register resource protection.
+builder.Services.AddResourceProtection(builder.Configuration);
 // NFR-5: Register encryption and email hashing together.
 if (builder.Configuration.GetValue<bool>("Encryption:Enabled"))
 {
@@ -133,6 +136,14 @@ builder.Services.AddOptions<AccessLogOptions>()
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddHostedService<BlockageDetectionWorker>();
 builder.Services.AddSingleton<DailyAccessLogWriter>();
+builder.Services.AddOptions<PerformanceOptions>()
+    .Bind(builder.Configuration.GetSection("Performance"))
+    .Validate(o => !string.IsNullOrWhiteSpace(o.Directory) && o.AdditionalDirectories is { Length: <= 8 } && o.AdditionalDirectories.All(p => !string.IsNullOrWhiteSpace(p)) && System.Text.RegularExpressions.Regex.IsMatch(o.InstanceId ?? "", @"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z"), "Configure a performance directory and safe instance label.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<DailyPerformanceLogWriter>();
+builder.Services.AddSingleton<PerformanceLogReader>();
+builder.Services.AddSingleton<ISlowRequestNotifier, ConsoleSlowRequestNotifier>();
+builder.Services.AddHostedService<PerformanceRetentionWorker>();
 builder.Services.AddOptions<AuditOptions>()
     .Bind(builder.Configuration.GetSection("Audit"))
     .Validate(o => o.AdditionalDirectories is { Length: <= 8 }
@@ -158,6 +169,7 @@ if (args.Contains("--bootstrap-root", StringComparer.Ordinal))
 
 // Routing selects the safe template; access logging observes final server completion.
 // Future authentication/authorization must run after this middleware to include denied requests.
+app.UseMiddleware<PerformanceMiddleware>();
 app.UseRouting();
 app.UseMiddleware<AccessLogMiddleware>();
 
@@ -199,7 +211,10 @@ app.Use(async (context, next) =>
 app.UseExceptionHandler();
 
 // Authentication and authorization.
+// NFR-4: Protect authentication first, then count authenticated API keys.
+app.UseResourceProtectionIngress();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers().RequireAuthorization(AccessRules.Policy);
 // Public liveness check.

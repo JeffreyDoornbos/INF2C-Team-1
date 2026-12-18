@@ -17,7 +17,7 @@ public static class AccessRules
     public static bool RoleAllows(string role, string resource, string method)
     {
         if (!Methods.Contains(method)) return false;
-        if (resource == "access") return role == Root && method == "GET";
+        if (resource is "access" or "metrics") return role == Root && method == "GET";
         if (resource == BlockageEmailSettings) return role == Root && method is "GET" or "PUT";
         if (ManagementResources.Contains(resource)) return role is Root or Admin;
         if (!BusinessResources.Contains(resource)) return false;
@@ -51,6 +51,6 @@ public static class AccessRules
 
     public static bool ValidScope(Dictionary<string, Dictionary<string, bool>>? scope) =>
         scope is { Count: > 0 } && scope.All(resource =>
-            (resource.Key == "*" || resource.Key == "access" || resource.Key == BlockageEmailSettings || BusinessResources.Contains(resource.Key) || ManagementResources.Contains(resource.Key)) &&
+            (resource.Key == "*" || resource.Key == "access" || resource.Key == "metrics" || resource.Key == BlockageEmailSettings || BusinessResources.Contains(resource.Key) || ManagementResources.Contains(resource.Key)) &&
             resource.Value is { Count: > 0 } && resource.Value.Keys.All(method => method == "*" || Methods.Contains(method)));
 }

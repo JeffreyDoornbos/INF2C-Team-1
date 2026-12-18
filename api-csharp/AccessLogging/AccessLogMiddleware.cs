@@ -1,3 +1,4 @@
+using CargoHub.Api.Performance;
 using System.Globalization;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
@@ -21,13 +22,15 @@ public sealed partial class AccessLogMiddleware(RequestDelegate next, TimeProvid
         }
 
         context.Items[RecordedRequest] = true;
-        var started = clock.GetTimestamp();
+        var auditStarted = clock.GetTimestamp();
+        var timing = RequestTiming.GetOrCreate(context, clock);
         // Read only server-owned metadata. Never use Request.Path as a fallback endpoint.
         var template = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
         template = template is null ? null : "/" + template.TrimStart('~', '/');
         if (template is not null && !EndpointTemplate().IsMatch(template)) template = null;
+        timing.Endpoint ??= template;
         // An independent server ID cannot inherit a client-supplied correlation value.
-        var requestId = Guid.NewGuid().ToString("N");
+        var requestId = timing.RequestId;
         var method = context.Request.Method;
         if (method is not ("GET" or "POST" or "PUT" or "DELETE" or "PATCH" or "HEAD" or "OPTIONS" or "CONNECT" or "TRACE"))
             method = "OTHER";
@@ -39,20 +42,14 @@ public sealed partial class AccessLogMiddleware(RequestDelegate next, TimeProvid
         context.Response.OnCompleted(async () =>
         {
             if (Interlocked.Exchange(ref recorded, 1) != 0) return;
-            var wasAborted = aborted || failedAfterHeaders || context.RequestAborted.IsCancellationRequested;
-            int? status = wasAborted && !context.Response.HasStarted ? null : context.Response.StatusCode;
-            var eventName = wasAborted ? "request_aborted" : status switch
-            {
-                401 => "authentication_failed",
-                403 => "authorization_denied",
-                >= 500 => "request_failed",
-                _ => "request_completed"
-            };
-            var (accountId, roles) = Identity(context.User, status == 401);
+            timing.Aborted |= aborted;
+            timing.FailedAfterHeaders |= failedAfterHeaders;
+            var end = timing.Finish(context);
+            var (accountId, roles) = Identity(context.User, end.StatusCode == 401);
             var record = new AccessLogRecord(
-                clock.GetUtcNow().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
-                requestId, method, template, accountId, roles, status, eventName,
-                Math.Round(clock.GetElapsedTime(started).TotalMilliseconds, 3));
+                end.Timestamp,
+                requestId, method, template, accountId, roles, end.StatusCode, end.Outcome,
+                Math.Round((double)end.DurationSince(auditStarted), 3));
             await writer.WriteAsync(record);
         });
         try

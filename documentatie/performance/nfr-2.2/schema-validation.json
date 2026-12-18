@@ -1,0 +1,14 @@
+{
+  "checked_on": "2026-12-15",
+  "validator": "jsonschema 4.25.1 Draft 2020-12 + FormatChecker and decimal cross-field arithmetic",
+  "schema_sha256": "1bcd924ddb3edf2ec2b068646b910ea4616843984cff343dcf43aaa244255f5b",
+  "actual_api_records_valid": 20,
+  "docker_records_valid": 4,
+  "duration_and_classification_recomputed": true,
+  "evidence_sha256": {
+    "test-results.json": "ec83d83f5ac91da16c421f897307d6f03c969be308fced9d1a02fc4d5343246b",
+    "system-results.json": "5dabe286a94d3706429066dc1970e83825a52817d28628b51c66fe8d9d146f3e",
+    "docker-results.json": "d3be090248e061dde33a8c05a6b173a0a9255009cd53c53c8d434e35fd8da9a0",
+    "runtime-examples.jsonl": "091d90a900222243778a6ec41d9b45a3c805a221a1ab42d4d6092920351f8ecd"
+  }
+}

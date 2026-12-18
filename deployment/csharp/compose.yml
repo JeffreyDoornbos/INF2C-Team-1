@@ -2,12 +2,14 @@ name: cargohub-v2
 
 x-api: &api
   restart: unless-stopped
-  environment:
+  environment: &api-environment
     ASPNETCORE_ENVIRONMENT: Production
     ASPNETCORE_URLS: http://+:8080
     Api__Version: v2
     Resend__ApiKey: '${CARGOHUB_RESEND_API_KEY:-}'
     Resend__FromEmail: '${CARGOHUB_RESEND_FROM_EMAIL:-}'
+    Performance__AdditionalDirectories__0: /app/logs/performance-peer
+    Performance__Directory: /app/logs/performance
     AccessLog__Directory: /app/logs/access
     Audit__AdditionalDirectories__0: /app/logs/peer
     Swagger__Enabled: 'true'
@@ -56,8 +58,13 @@ services:
 
   api-blue:
     <<: *api
+    environment:
+      <<: *api-environment
+      Performance__InstanceId: api-blue
     image: ${CARGOHUB_IMAGE_BLUE:-cargohub-api:uninitialized}
     volumes:
+      - performance-logs-blue:/app/logs/performance
+      - performance-logs-green:/app/logs/performance-peer:ro
       - access-logs-blue:/app/logs/access
       - access-logs-green:/app/logs/peer:ro
     ports:
@@ -65,8 +72,13 @@ services:
 
   api-green:
     <<: *api
+    environment:
+      <<: *api-environment
+      Performance__InstanceId: api-green
     image: ${CARGOHUB_IMAGE_GREEN:-cargohub-api:uninitialized}
     volumes:
+      - performance-logs-green:/app/logs/performance
+      - performance-logs-blue:/app/logs/performance-peer:ro
       - access-logs-green:/app/logs/access
       - access-logs-blue:/app/logs/peer:ro
     ports:
@@ -93,3 +105,5 @@ volumes:
   postgres-data:
   access-logs-blue:
   access-logs-green:
+  performance-logs-blue:
+  performance-logs-green:

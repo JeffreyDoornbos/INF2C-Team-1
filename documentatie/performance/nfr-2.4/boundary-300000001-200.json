@@ -1,0 +1,37 @@
+{
+  "ticks": 300000001,
+  "status": 200,
+  "expected_slow": true,
+  "record": {
+    "instance_id": "api-local",
+    "request_id": "66ae50259d0b4e08b28c02e6df1020ed",
+    "started_at_utc": "2026-12-15T12:00:01.000Z",
+    "timestamp": "2026-12-15T12:00:01.000Z",
+    "http_method": "GET",
+    "endpoint": "/api/v2/items/test-duration/{ticks:long}/{status:int}",
+    "status_code": 200,
+    "outcome": "request_completed",
+    "elapsed_ticks": 300000001,
+    "timestamp_frequency": 1000000000,
+    "duration_ms": 300.000001,
+    "is_slow": true,
+    "schema_version": "1.0",
+    "threshold_ms": 300
+  },
+  "notification_count": 1,
+  "notifications": [
+    {
+      "timestamp": "2026-12-15T12:00:01.000Z",
+      "code": "slow_request",
+      "instance_id": "api-local",
+      "request_id": "66ae50259d0b4e08b28c02e6df1020ed",
+      "http_method": "GET",
+      "endpoint": "/api/v2/items/test-duration/{ticks:long}/{status:int}",
+      "status_code": 200,
+      "outcome": "request_completed",
+      "duration_ms": 300.000001,
+      "threshold_ms": 300
+    }
+  ],
+  "stored_after_three_requests": 3
+}

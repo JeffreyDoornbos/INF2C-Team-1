@@ -145,3 +145,27 @@ Testen: `dotnet test tests/CargoHub.AccessLog.Tests/CargoHub.AccessLog.Tests.csp
 ## Audit-autorisatietests NFR 3.5
 
 Voer vanuit de repository-root `bash tests/CargoHub.AccessLog.Tests/run-audit-system-tests.sh` uit met Docker gestart. Dit start een eigen tijdelijke PostgreSQL-server, draait de volledige suite en ruimt de testcontainer op. De systeemtest gebruikt de echte API-opstartcode met fictieve accounts en controleert twintig HTTP-scenario's en de bijbehorende access-records. Zonder expliciete testdatabase wordt die ene systeemtest overgeslagen bij een gewone dotnet test. Zie [testmatrix, resultaat en bewijs](../documentatie/NFR-3.5-audit-autorisatie-tests.md).
+
+
+## Meetdefinitie performance NFR 2.1
+
+De [meetdefinitie en het meldingsbeleid](../documentatie/NFR-2.1-meetdefinitie-en-meldingsbeleid.md) leggen vast hoe responstijden worden gemeten, welke gegevens worden bewaard en wie ze mag lezen. Alleen strikt langer dan 300 ms geeft een overschrijdingsmelding; precies 300 ms niet. Fouten en API-monitoringroutes tellen mee. De afgestemde keuzes zijn root-only inzage, 30 dagen bewaren en een veilige consolemelding per overschrijding. #102 legt het contract vast; performance-opslag, raadpleging en meldingen zijn hiermee nog niet geïmplementeerd.
+
+
+## Responstijdregistratie NFR 2.2
+
+De API schrijft per gemeten request naar `Logs/Performance/performance-dd-MM-yyyy.log`. UTC-tijd, methode, routetemplate, oorspronkelijke tellerwaarden en duur zijn opgenomen; alleen strikt langer dan 300 ms geeft `is_slow: true`. Performance begint vóór routing en deelt een veilige request-ID en eindmeting met auditlogging. Fouten en monitoringroutes tellen mee. Gevoelige requestinhoud en accountgegevens worden niet opgeslagen. De registratie bewaart gegevens 30 dagen met een onderhoudstaak; codes 2301 en 2302 melden schrijf- en opschoonfouten veilig.
+
+Zie [werking, configuratie en testbewijs](../documentatie/NFR-2.2-responstijden-registratie.md). Raadpleging en meldingen bij trage requests volgen in #104; deze wijziging voegt nog geen performance-endpoint toe.
+
+
+## Performance raadplegen en melden NFR 2.3
+
+`GET /api/v1/metrics/performance` (v2 bij Api:Version=v2) ondersteunt inclusieve `from`/`to` met offsets, `page` (standaard 1) en `size` (standaard 50, maximaal 200). Alleen root met een actieve API_KEY en de scope `metrics/GET` of een passende wildcard krijgt toegang. De response toont de paginagegevens en of de periode door de bewaartermijn van 30 dagen is begrensd. Beide Docker-slotvolumes zijn als leesbron beschikbaar via een read-only peermontage.
+
+Iedere afgeronde meting strikt boven 300 ms geeft eenmaal een veilige JSON-consolemelding met code `slow_request`. Precies 300 ms niet. Notificatiefouten geven code `performance_notification_failed` (2303). Zie [gebruik in Bruno/Swagger, foutcodes en testbewijs](../documentatie/NFR-2.3-metingen-raadplegen-en-melden.md).
+
+
+## Monitoringtests NFR 2.4
+
+De gecombineerde scenariotests toetsen de registratie, raadpleging en consolemelding samen met gecontroleerde tellers onder, exact op en boven 300 ms. Ook trage weigeringen/fouten, inclusieve periodegrenzen, offsets en ongeldige filters zijn gedekt. De volledige run telt 136 geslaagde tests, inclusief de tijdelijke PostgreSQL-systeemtest. Zie [testmatrix, beperkingen en bewijs](../documentatie/NFR-2.4-performance-monitoring-tests.md). 
