@@ -1,0 +1,29 @@
+/* Algemene Swagger-opmaak */
+.swagger-ui {
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+/* Endpointblokken */
+.swagger-ui .opblock {
+    border-radius: 8px;
+    margin-bottom: 12px;
+}
+
+/* Parameterbeschrijvingen */
+.swagger-ui .parameters-col_description {
+    width: 60%;
+}
+
+/* Invoervelden */
+.swagger-ui .parameters input,
+.swagger-ui .parameters select {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+
+/* Verberg afzonderlijke voorbeeld- en standaardwaarderegels */
+.swagger-ui .parameter__example,
+.swagger-ui .parameter__default {
+    display: none !important;
+}

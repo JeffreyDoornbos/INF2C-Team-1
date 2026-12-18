@@ -1,5 +1,6 @@
 using CargoHub.Api.Data;
 using CargoHub.Api.Domain;
+using CargoHub.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,10 +10,64 @@ namespace CargoHub.Api.Controllers;
 [Route("api/v1/suppliers")]
 public sealed class SuppliersController(CargoHubDbContext context) : ControllerBase
 {
-    // GET /api/v1/suppliers
+    
+    // GET /api/v1/suppliers - Retrieve suppliers with pagination, filtering and sorting
     [HttpGet]
-    public async Task<IActionResult> GetSuppliers(CancellationToken ct)
-        => Ok(await context.Suppliers.AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct));
+    public async Task<IActionResult> GetSuppliers(
+        [FromQuery] int page = 1,
+        [FromQuery] int size = 20,
+        [FromQuery] DateOnly? from = null,
+        [FromQuery] DateOnly? to = null,
+        [FromQuery] string sort = "asc",
+        [FromQuery] string sortBy = "id",
+        CancellationToken ct = default)
+    {
+        var validationError = ListQueryOptions.Validate(page, size, from, to);
+        if (validationError is not null)
+            return BadRequest(validationError);
+
+        if (!ListQueryOptions.IsValidSortDirection(sort))
+            return BadRequest("Sort must be either 'asc' or 'desc'.");
+
+        var allowedSortFields = new[]
+        {
+            "id", "code", "name", "city", "country", "createdAt", "updatedAt"
+        };
+
+        if (!allowedSortFields.Contains(sortBy, StringComparer.OrdinalIgnoreCase))
+            return BadRequest("Invalid sort field.");
+
+        var query = context.Suppliers
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (from.HasValue)
+            query = query.Where(x => x.UpdatedAt >= ListQueryOptions.StartOfUtcDay(from.Value));
+
+        if (to.HasValue)
+            query = query.Where(x => x.UpdatedAt < ListQueryOptions.StartOfNextUtcDay(to.Value));
+
+        var descending = ListQueryOptions.IsDescending(sort);
+
+        query = sortBy.ToLowerInvariant() switch
+        {
+            "id" => descending ? query.OrderByDescending(x => x.Id) : query.OrderBy(x => x.Id),
+            "code" => descending ? query.OrderByDescending(x => x.Code).ThenBy(x => x.Id) : query.OrderBy(x => x.Code).ThenBy(x => x.Id),
+            "name" => descending ? query.OrderByDescending(x => x.Name).ThenBy(x => x.Id) : query.OrderBy(x => x.Name).ThenBy(x => x.Id),
+            "city" => descending ? query.OrderByDescending(x => x.City).ThenBy(x => x.Id) : query.OrderBy(x => x.City).ThenBy(x => x.Id),
+            "country" => descending ? query.OrderByDescending(x => x.Country).ThenBy(x => x.Id) : query.OrderBy(x => x.Country).ThenBy(x => x.Id),
+            "createdat" => descending ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id) : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
+            "updatedat" => descending ? query.OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.Id) : query.OrderBy(x => x.UpdatedAt).ThenBy(x => x.Id),
+            _ => query.OrderBy(x => x.Id)
+        };
+
+        var suppliers = await query
+            .Skip(ListQueryOptions.GetOffset(page, size))
+            .Take(size)
+            .ToListAsync(ct);
+
+        return Ok(suppliers);
+    }
 
     // GET /api/v1/suppliers/{id}, Python geeft 200 en JSON null bij onbekend ID.
     [HttpGet("{id:int}")]

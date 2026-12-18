@@ -12,16 +12,58 @@ public sealed class TransfersController(TransferService transfers) : ControllerB
 {
     [HttpGet]
     [ProducesResponseType(typeof(List<TransferResponse>), 200)]
-    public async Task<IActionResult> GetTransfers(CancellationToken ct) => Ok(await transfers.GetTransfersAsync(ct));
+    public async Task<IActionResult> GetTransfers(
+        int page = ListQueryOptions.DefaultPage,
+        int size = ListQueryOptions.DefaultSize,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        string sort = "asc",
+        string sortBy = "id",
+        CancellationToken ct = default)
+    {
+        var error = ListQueryOptions.Validate(page, size, from, to);
+        if (error is not null)
+            return BadRequest(new { message = error });
+
+        if (!ListQueryOptions.IsValidSortDirection(sort))
+            return BadRequest(new { message = "Sort must be 'asc' or 'desc'." });
+
+        if (!TransferService.IsValidTransferSortBy(sortBy))
+            return BadRequest(new { message = "Invalid sortBy field." });
+
+        return Ok(await transfers.GetTransfersAsync(page, size, from, to, sort, sortBy, ct));
+    }
 
     [HttpGet("{id:int}")]
     [ProducesResponseType(typeof(TransferResponse), 200)]
     public async Task<IActionResult> GetTransfer(int id, CancellationToken ct)
         => new JsonResult(await transfers.GetTransferAsync(id, ct)) { StatusCode = 200 };
 
+    /// <summary>
+    /// Gets the items belonging to a transfer with pagination and sorting.
+    /// </summary>
     [HttpGet("{id:int}/items")]
     [ProducesResponseType(typeof(List<TransferLineResponse>), 200)]
-    public async Task<IActionResult> GetItems(int id, CancellationToken ct) => Ok(await transfers.GetItemsInTransferAsync(id, ct));
+    public async Task<IActionResult> GetItems(
+        int id,
+        int page = ListQueryOptions.DefaultPage,
+        int size = ListQueryOptions.DefaultSize,
+        string sort = "asc",
+        string sortBy = "id",
+        CancellationToken ct = default)
+    {
+        var error = ListQueryOptions.Validate(page, size);
+        if (error is not null)
+            return BadRequest(new { message = error });
+
+        if (!ListQueryOptions.IsValidSortDirection(sort))
+            return BadRequest(new { message = "Sort must be 'asc' or 'desc'." });
+
+        if (!TransferService.IsValidTransferItemSortBy(sortBy))
+            return BadRequest(new { message = "Invalid sortBy field." });
+
+        return Ok(await transfers.GetItemsInTransferAsync(id, page, size, sort, sortBy, ct));
+    }
 
     [HttpPost]
     [ProducesResponseType(201)]

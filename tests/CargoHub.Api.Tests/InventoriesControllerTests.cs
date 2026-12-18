@@ -50,6 +50,195 @@ public class InventoriesControllerTests
         Assert.Equal(2, inventories.Count());
     }
 
+
+    // Tests if pagination returns only the requested page.
+    [Fact]
+    public async Task GetInventories_ReturnsRequestedPage()
+    {
+        await using var db = CreateDatabase();
+
+        db.Inventories.AddRange(
+            NewInventory(1, 1),
+            NewInventory(2, 1),
+            NewInventory(3, 1));
+
+        await db.SaveChangesAsync();
+
+        var controller = new InventoriesController(db);
+        var action = await controller.GetInventories(page: 2, size: 1);
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var inventories = Assert.IsAssignableFrom<IEnumerable<Inventory>>(result.Value);
+
+        var inventory = Assert.Single(inventories);
+        Assert.Equal(2, inventory.ItemId);
+    }
+
+    // Tests if inventories can be filtered by an inclusive date range.
+    [Fact]
+    public async Task GetInventories_DateFilter_ReturnsMatchingRecords()
+    {
+        await using var db = CreateDatabase();
+
+        var first = NewInventory(1, 1);
+        first.UpdatedAt = new DateTimeOffset(2025, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+        var second = NewInventory(2, 1);
+        second.UpdatedAt = new DateTimeOffset(2025, 1, 2, 12, 0, 0, TimeSpan.Zero);
+
+        var third = NewInventory(3, 1);
+        third.UpdatedAt = new DateTimeOffset(2025, 1, 3, 12, 0, 0, TimeSpan.Zero);
+
+        db.Inventories.AddRange(first, second, third);
+        await db.SaveChangesAsync();
+
+        var controller = new InventoriesController(db);
+        var action = await controller.GetInventories(
+            from: new DateOnly(2025, 1, 2),
+            to: new DateOnly(2025, 1, 2));
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var inventories = Assert.IsAssignableFrom<IEnumerable<Inventory>>(result.Value);
+
+        var inventory = Assert.Single(inventories);
+        Assert.Equal(2, inventory.ItemId);
+    }
+
+    // Tests whether date filtering, sorting and pagination work together.
+    [Fact]
+    public async Task GetInventories_CombinesDateFilterSortingAndPagination()
+    {
+        await using var db = CreateDatabase();
+
+        var first = NewInventory(1, 1);
+        first.UpdatedAt = new DateTimeOffset(2025, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+        var second = NewInventory(2, 1);
+        second.UpdatedAt = new DateTimeOffset(2025, 1, 2, 12, 0, 0, TimeSpan.Zero);
+
+        var third = NewInventory(3, 1);
+        third.UpdatedAt = new DateTimeOffset(2025, 1, 2, 13, 0, 0, TimeSpan.Zero);
+
+        var fourth = NewInventory(4, 1);
+        fourth.UpdatedAt = new DateTimeOffset(2025, 1, 3, 12, 0, 0, TimeSpan.Zero);
+
+        db.Inventories.AddRange(first, second, third, fourth);
+        await db.SaveChangesAsync();
+
+        var controller = new InventoriesController(db);
+
+        var action = await controller.GetInventories(
+            page: 2,
+            size: 1,
+            from: new DateOnly(2025, 1, 2),
+            to: new DateOnly(2025, 1, 2),
+            sort: "desc",
+            sortBy: "itemId");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var inventories = Assert.IsAssignableFrom<IEnumerable<Inventory>>(result.Value);
+
+        var inventory = Assert.Single(inventories);
+        Assert.Equal(2, inventory.ItemId);
+    }
+
+    // Tests if inventories can be sorted by item ID in ascending order.
+    [Fact]
+    public async Task GetInventories_SortsByItemIdAscending()
+    {
+        await using var db = CreateDatabase();
+
+        db.Inventories.AddRange(
+            NewInventory(3, 1),
+            NewInventory(1, 1),
+            NewInventory(2, 1));
+
+        await db.SaveChangesAsync();
+
+        var controller = new InventoriesController(db);
+        var action = await controller.GetInventories(sort: "asc", sortBy: "itemId");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var inventories = Assert.IsAssignableFrom<IEnumerable<Inventory>>(result.Value);
+
+        Assert.Equal(new[] { 1, 2, 3 }, inventories.Select(x => x.ItemId));
+    }
+
+    // Tests if inventories can be sorted by item ID in descending order.
+    [Fact]
+    public async Task GetInventories_SortsByItemIdDescending()
+    {
+        await using var db = CreateDatabase();
+
+        db.Inventories.AddRange(
+            NewInventory(1, 1),
+            NewInventory(3, 1),
+            NewInventory(2, 1));
+
+        await db.SaveChangesAsync();
+
+        var controller = new InventoriesController(db);
+        var action = await controller.GetInventories(sort: "desc", sortBy: "itemId");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var inventories = Assert.IsAssignableFrom<IEnumerable<Inventory>>(result.Value);
+
+        Assert.Equal(new[] { 3, 2, 1 }, inventories.Select(x => x.ItemId));
+    }
+
+    // Tests if an invalid page number returns HTTP 400.
+    [Theory]
+    [InlineData(0, 20)]
+    [InlineData(1, 101)]
+    public async Task GetInventories_InvalidPagination_ReturnsBadRequest(int page, int size)
+    {
+        await using var db = CreateDatabase();
+
+        var controller = new InventoriesController(db);
+        var action = await controller.GetInventories(page: page, size: size);
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Tests if an invalid date range returns HTTP 400.
+    [Fact]
+    public async Task GetInventories_InvalidDateRange_ReturnsBadRequest()
+    {
+        await using var db = CreateDatabase();
+
+        var controller = new InventoriesController(db);
+        var action = await controller.GetInventories(
+            from: new DateOnly(2025, 2, 1),
+            to: new DateOnly(2025, 1, 1));
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Tests if an invalid sort direction returns HTTP 400.
+    [Fact]
+    public async Task GetInventories_InvalidSortDirection_ReturnsBadRequest()
+    {
+        await using var db = CreateDatabase();
+
+        var controller = new InventoriesController(db);
+        var action = await controller.GetInventories(sort: "random");
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Tests if an unsupported sort field returns HTTP 400.
+    [Fact]
+    public async Task GetInventories_InvalidSortField_ReturnsBadRequest()
+    {
+        await using var db = CreateDatabase();
+
+        var controller = new InventoriesController(db);
+        var action = await controller.GetInventories(sortBy: "password");
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+
     // Tests if searching with one ID returns 404.
     [Fact]
     public async Task GetInventoryById_ReturnsNotFound()

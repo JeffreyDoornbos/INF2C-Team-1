@@ -62,6 +62,8 @@ public sealed class AuditTests
     [InlineData(Period + "&size=-1")]
     [InlineData(Period + "&page=1&page=2")]
     [InlineData(Period + "&directory=/etc")]
+    [InlineData(Period + "&sort=sideways")]
+    [InlineData(Period + "&sortBy=password")]
     public async Task InvalidQueriesReturn400(string query)
     {
         await using var h = await Host.Start();
@@ -86,6 +88,41 @@ public sealed class AuditTests
         Assert.Equal("c", Assert.Single(lastPage.GetProperty("data").EnumerateArray()).GetProperty("request_id").GetString());
         using var beyond = await h.RootGet(period + "&page=2147483647");
         Assert.Empty(JsonDocument.Parse(await beyond.Content.ReadAsStringAsync()).RootElement.GetProperty("data").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task SortingByRequestIdSupportsAscendingAndDescending()
+    {
+        await using var h = await Host.Start();
+
+        await h.Write(h.Local,
+            Record("2026-12-01T10:00:00.000Z", "b"),
+            Record("2026-12-01T11:00:00.000Z", "c"),
+            Record("2026-12-01T12:00:00.000Z", "a"));
+
+        using var ascending = await h.RootGet(
+            Period + "&sort=asc&sortBy=requestId");
+
+        var ascendingPage = JsonDocument.Parse(
+            await ascending.Content.ReadAsStringAsync()).RootElement;
+
+        Assert.Equal(
+            new[] { "a", "b", "c" },
+            ascendingPage.GetProperty("data")
+                .EnumerateArray()
+                .Select(r => r.GetProperty("request_id").GetString()));
+
+        using var descending = await h.RootGet(
+            Period + "&sort=desc&sortBy=requestId");
+
+        var descendingPage = JsonDocument.Parse(
+            await descending.Content.ReadAsStringAsync()).RootElement;
+
+        Assert.Equal(
+            new[] { "c", "b", "a" },
+            descendingPage.GetProperty("data")
+                .EnumerateArray()
+                .Select(r => r.GetProperty("request_id").GetString()));
     }
 
     [Fact]

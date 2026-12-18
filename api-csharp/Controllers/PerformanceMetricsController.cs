@@ -25,7 +25,7 @@ public sealed class PerformanceMetricsController(PerformanceLogReader reader) : 
         if (!identity.HasClaim(identity.RoleClaimType, "root")) return StatusCode(403);
         var q = Request.Query;
         if (q.Any(pair => pair.Value.Count != 1 || pair.Key is not ("from" or "to" or "page" or "size"))
-            || !AuditQuery.TryCreate(from, to, page, size, out var query))
+            || !AuditQuery.TryCreate(from, to, page, size, "asc", "timestamp", out var query))
             return BadRequest(new ProblemDetails { Status = 400, Title = "Use explicit ISO 8601 offsets for from/to, a range up to 31 days, page >= 1 and size 1..200." });
         try { return Ok(await reader.ReadAsync(query!, ct)); }
         catch (PerformanceReadException)

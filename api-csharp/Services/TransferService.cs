@@ -12,10 +12,55 @@ public sealed class TransferOperationException(int statusCode, string message) :
 
 public sealed class TransferService(CargoHubDbContext db, TransferItemStore lines, ILogger<TransferService> logger)
 {
-    public async Task<List<TransferResponse>> GetTransfersAsync(CancellationToken ct)
+    public static bool IsValidTransferSortBy(string? sortBy) =>
+    sortBy?.ToLowerInvariant() is
+        "id" or "reference" or "fromlocationid" or "tolocationid" or
+        "transferstatus" or "statuschangedat" or "createdat" or "updatedat";
+
+    public async Task<List<TransferResponse>> GetTransfersAsync(
+        int page,
+        int size,
+        DateOnly? from,
+        DateOnly? to,
+        string sort,
+        string sortBy,
+        CancellationToken ct)
     {
-        var records = await db.Transfers.AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct);
-        var items = (await db.TransferItems.AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct)).ToLookup(x => x.TransferId);
+        var query = db.Transfers.AsNoTracking();
+
+        if (from.HasValue)
+            query = query.Where(x => x.CreatedAt >= ListQueryOptions.StartOfUtcDay(from.Value));
+
+        if (to.HasValue)
+            query = query.Where(x => x.CreatedAt < ListQueryOptions.StartOfNextUtcDay(to.Value));
+
+        var descending = ListQueryOptions.IsDescending(sort);
+
+        query = sortBy.ToLowerInvariant() switch
+        {
+            "reference" => descending ? query.OrderByDescending(x => x.Reference).ThenBy(x => x.Id) : query.OrderBy(x => x.Reference).ThenBy(x => x.Id),
+            "fromlocationid" => descending ? query.OrderByDescending(x => x.FromLocationId).ThenBy(x => x.Id) : query.OrderBy(x => x.FromLocationId).ThenBy(x => x.Id),
+            "tolocationid" => descending ? query.OrderByDescending(x => x.ToLocationId).ThenBy(x => x.Id) : query.OrderBy(x => x.ToLocationId).ThenBy(x => x.Id),
+            "transferstatus" => descending ? query.OrderByDescending(x => x.TransferStatus).ThenBy(x => x.Id) : query.OrderBy(x => x.TransferStatus).ThenBy(x => x.Id),
+            "statuschangedat" => descending ? query.OrderByDescending(x => x.StatusChangedAt).ThenBy(x => x.Id) : query.OrderBy(x => x.StatusChangedAt).ThenBy(x => x.Id),
+            "createdat" => descending ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id) : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
+            "updatedat" => descending ? query.OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.Id) : query.OrderBy(x => x.UpdatedAt).ThenBy(x => x.Id),
+            _ => descending ? query.OrderByDescending(x => x.Id) : query.OrderBy(x => x.Id)
+        };
+
+        var records = await query
+            .Skip(ListQueryOptions.GetOffset(page, size))
+            .Take(size)
+            .ToListAsync(ct);
+
+        var transferIds = records.Select(x => x.Id).ToArray();
+
+        var items = (await db.TransferItems.AsNoTracking()
+            .Where(x => transferIds.Contains(x.TransferId))
+            .OrderBy(x => x.Id)
+            .ToListAsync(ct))
+            .ToLookup(x => x.TransferId);
+
         return records.Select(x => WithItems(x, items[x.Id])).ToList();
     }
 
@@ -25,8 +70,41 @@ public sealed class TransferService(CargoHubDbContext db, TransferItemStore line
         return transfer is null ? null : WithItems(transfer, await lines.GetItemsForTransferAsync(id, ct));
     }
 
-    public async Task<List<TransferLineResponse>> GetItemsInTransferAsync(int id, CancellationToken ct)
-        => (await lines.GetItemsForTransferAsync(id, ct)).Select(x => new TransferLineResponse(x.ItemId, x.Amount)).ToList();
+    public async Task<List<TransferLineResponse>> GetItemsInTransferAsync(
+        int id,
+        int page,
+        int size,
+        string sort,
+        string sortBy,
+        CancellationToken ct)
+    {
+        var query = db.TransferItems.AsNoTracking()
+            .Where(x => x.TransferId == id);
+
+        var descending = ListQueryOptions.IsDescending(sort);
+
+        query = sortBy.ToLowerInvariant() switch
+        {
+            "itemid" => descending
+                ? query.OrderByDescending(x => x.ItemId).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.ItemId).ThenBy(x => x.Id),
+            "amount" => descending
+                ? query.OrderByDescending(x => x.Amount).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.Amount).ThenBy(x => x.Id),
+            _ => descending
+                ? query.OrderByDescending(x => x.Id)
+                : query.OrderBy(x => x.Id)
+        };
+
+        return await query
+            .Skip(ListQueryOptions.GetOffset(page, size))
+            .Take(size)
+            .Select(x => new TransferLineResponse(x.ItemId, x.Amount))
+            .ToListAsync(ct);
+    }
+
+    public static bool IsValidTransferItemSortBy(string? sortBy) =>
+        sortBy?.ToLowerInvariant() is "id" or "itemid" or "amount";
 
     public async Task AddTransferAsync(TransferWriteRequest request, CancellationToken ct)
     {
