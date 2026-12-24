@@ -48,23 +48,65 @@ public sealed class SuppliersController(CargoHubDbContext context) : ControllerB
             query = query.Where(x => x.UpdatedAt < ListQueryOptions.StartOfNextUtcDay(to.Value));
 
         var descending = ListQueryOptions.IsDescending(sort);
+        var offset = ListQueryOptions.GetOffset(page, size);
 
-        query = sortBy.ToLowerInvariant() switch
+        List<Supplier> suppliers;
+
+        if (sortBy.Equals("name", StringComparison.OrdinalIgnoreCase)
+            || sortBy.Equals("city", StringComparison.OrdinalIgnoreCase)
+            || sortBy.Equals("country", StringComparison.OrdinalIgnoreCase))
         {
-            "id" => descending ? query.OrderByDescending(x => x.Id) : query.OrderBy(x => x.Id),
-            "code" => descending ? query.OrderByDescending(x => x.Code).ThenBy(x => x.Id) : query.OrderBy(x => x.Code).ThenBy(x => x.Id),
-            "name" => descending ? query.OrderByDescending(x => x.Name).ThenBy(x => x.Id) : query.OrderBy(x => x.Name).ThenBy(x => x.Id),
-            "city" => descending ? query.OrderByDescending(x => x.City).ThenBy(x => x.Id) : query.OrderBy(x => x.City).ThenBy(x => x.Id),
-            "country" => descending ? query.OrderByDescending(x => x.Country).ThenBy(x => x.Id) : query.OrderBy(x => x.Country).ThenBy(x => x.Id),
-            "createdat" => descending ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id) : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
-            "updatedat" => descending ? query.OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.Id) : query.OrderBy(x => x.UpdatedAt).ThenBy(x => x.Id),
-            _ => query.OrderBy(x => x.Id)
-        };
+            // Eerst ophalen en ontsleutelen, daarna sorteren op de oorspronkelijke waarden.
+            var filteredSuppliers = await query.ToListAsync(ct);
 
-        var suppliers = await query
-            .Skip(ListQueryOptions.GetOffset(page, size))
-            .Take(size)
-            .ToListAsync(ct);
+            IEnumerable<Supplier> sortedSuppliers = sortBy.ToLowerInvariant() switch
+            {
+                "name" => descending
+                    ? filteredSuppliers.OrderByDescending(x => x.Name, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id)
+                    : filteredSuppliers.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id),
+
+                "city" => descending
+                    ? filteredSuppliers.OrderByDescending(x => x.City, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id)
+                    : filteredSuppliers.OrderBy(x => x.City, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id),
+
+                "country" => descending
+                    ? filteredSuppliers.OrderByDescending(x => x.Country, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id)
+                    : filteredSuppliers.OrderBy(x => x.Country, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id),
+
+                _ => filteredSuppliers.OrderBy(x => x.Id)
+            };
+
+            suppliers = sortedSuppliers
+                .Skip(offset)
+                .Take(size)
+                .ToList();
+        }
+        else
+        {
+            var sortedQuery = sortBy.ToLowerInvariant() switch
+            {
+                "code" => descending
+                    ? query.OrderByDescending(x => x.Code).ThenBy(x => x.Id)
+                    : query.OrderBy(x => x.Code).ThenBy(x => x.Id),
+
+                "createdat" => descending
+                    ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id)
+                    : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
+
+                "updatedat" => descending
+                    ? query.OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.Id)
+                    : query.OrderBy(x => x.UpdatedAt).ThenBy(x => x.Id),
+
+                _ => descending
+                    ? query.OrderByDescending(x => x.Id)
+                    : query.OrderBy(x => x.Id)
+            };
+
+            suppliers = await sortedQuery
+                .Skip(offset)
+                .Take(size)
+                .ToListAsync(ct);
+        }
 
         return Ok(suppliers);
     }

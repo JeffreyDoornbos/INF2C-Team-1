@@ -65,34 +65,66 @@ public sealed class AccountsController(CargoHubDbContext db, AccountManagementSe
         }
 
         var descending = ListQueryOptions.IsDescending(sort);
+        var offset = ListQueryOptions.GetOffset(page, size);
 
-        query = sortBy.ToLowerInvariant() switch
+        List<Account> accountsToReturn;
+
+        if (sortBy.Equals("name", StringComparison.OrdinalIgnoreCase)
+            || sortBy.Equals("email", StringComparison.OrdinalIgnoreCase))
         {
-            "id" => descending
+            // Haal de gefilterde accounts op zodat EF Core de versleutelde
+            // velden eerst kan ontsleutelen voordat we erop sorteren.
+            var filteredAccounts = await query.ToListAsync(ct);
+
+            IEnumerable<Account> sortedAccounts = sortBy.ToLowerInvariant() switch
+            {
+                "name" => descending
+                    ? filteredAccounts
+                        .OrderByDescending(x => x.Name, StringComparer.OrdinalIgnoreCase)
+                        .ThenBy(x => x.Id)
+                    : filteredAccounts
+                        .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+                        .ThenBy(x => x.Id),
+
+                "email" => descending
+                    ? filteredAccounts
+                        .OrderByDescending(x => x.Email, StringComparer.OrdinalIgnoreCase)
+                        .ThenBy(x => x.Id)
+                    : filteredAccounts
+                        .OrderBy(x => x.Email, StringComparer.OrdinalIgnoreCase)
+                        .ThenBy(x => x.Id),
+
+                _ => filteredAccounts.OrderBy(x => x.Id)
+            };
+
+            accountsToReturn = sortedAccounts
+                .Skip(offset)
+                .Take(size)
+                .ToList();
+        }
+        else
+        {
+            var sortedQuery = descending
                 ? query.OrderByDescending(x => x.Id)
-                : query.OrderBy(x => x.Id),
+                : query.OrderBy(x => x.Id);
 
-            "name" => descending
-                ? query.OrderByDescending(x => x.Name).ThenBy(x => x.Id)
-                : query.OrderBy(x => x.Name).ThenBy(x => x.Id),
+            if (sortBy.Equals("createdAt", StringComparison.OrdinalIgnoreCase))
+            {
+                sortedQuery = descending
+                    ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id)
+                    : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id);
+            }
 
-            "email" => descending
-                ? query.OrderByDescending(x => x.Email).ThenBy(x => x.Id)
-                : query.OrderBy(x => x.Email).ThenBy(x => x.Id),
+            accountsToReturn = await sortedQuery
+                .Skip(offset)
+                .Take(size)
+                .ToListAsync(ct);
+        }
 
-            "createdat" => descending
-                ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id)
-                : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
-
-            _ => query.OrderBy(x => x.Id)
-        };
-
-        var result = await query
-            .Skip(ListQueryOptions.GetOffset(page, size))
-            .Take(size)
+        var result = accountsToReturn
             .Select(x => new AccountResponse(
                 x.Id, x.Name, x.Email, x.Role, x.IsActive, x.CreatedAt))
-            .ToListAsync(ct);
+            .ToList();
 
         return Ok(result);
     }

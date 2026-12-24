@@ -49,24 +49,63 @@ public sealed class ClientsController(CargoHubDbContext context) : ControllerBas
             query = query.Where(x => x.UpdatedAt < ListQueryOptions.StartOfNextUtcDay(to.Value));
 
         var descending = ListQueryOptions.IsDescending(sort);
+        var offset = ListQueryOptions.GetOffset(page, size);
 
-        query = sortBy.ToLowerInvariant() switch
+        List<Client> clients;
+
+        if (sortBy.Equals("name", StringComparison.OrdinalIgnoreCase)
+            || sortBy.Equals("city", StringComparison.OrdinalIgnoreCase)
+            || sortBy.Equals("country", StringComparison.OrdinalIgnoreCase))
         {
-            "id" => descending ? query.OrderByDescending(x => x.Id) : query.OrderBy(x => x.Id),
-            "name" => descending ? query.OrderByDescending(x => x.Name).ThenBy(x => x.Id) : query.OrderBy(x => x.Name).ThenBy(x => x.Id),
-            "city" => descending ? query.OrderByDescending(x => x.City).ThenBy(x => x.Id) : query.OrderBy(x => x.City).ThenBy(x => x.Id),
-            "country" => descending ? query.OrderByDescending(x => x.Country).ThenBy(x => x.Id) : query.OrderBy(x => x.Country).ThenBy(x => x.Id),
-            "createdat" => descending ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id) : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
-            "updatedat" => descending ? query.OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.Id) : query.OrderBy(x => x.UpdatedAt).ThenBy(x => x.Id),
-            _ => query.OrderBy(x => x.Id)
-        };
+            // Eerst ophalen en ontsleutelen, daarna sorteren op de oorspronkelijke waarden.
+            var filteredClients = await query.ToListAsync(ct);
 
-        var clients = await query
-            .Skip(ListQueryOptions.GetOffset(page, size))
-            .Take(size)
-            .ToListAsync(ct);
+            IEnumerable<Client> sortedClients = sortBy.ToLowerInvariant() switch
+            {
+                "name" => descending
+                    ? filteredClients.OrderByDescending(x => x.Name, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id)
+                    : filteredClients.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id),
 
-        return Ok(clients);
+                "city" => descending
+                    ? filteredClients.OrderByDescending(x => x.City, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id)
+                    : filteredClients.OrderBy(x => x.City, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id),
+
+                "country" => descending
+                    ? filteredClients.OrderByDescending(x => x.Country, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id)
+                    : filteredClients.OrderBy(x => x.Country, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id),
+
+                _ => filteredClients.OrderBy(x => x.Id)
+            };
+
+            clients = sortedClients
+                .Skip(offset)
+                .Take(size)
+                .ToList();
+        }
+        else
+        {
+            var sortedQuery = sortBy.ToLowerInvariant() switch
+            {
+                "createdat" => descending
+                    ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id)
+                    : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
+
+                "updatedat" => descending
+                    ? query.OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.Id)
+                    : query.OrderBy(x => x.UpdatedAt).ThenBy(x => x.Id),
+
+                _ => descending
+                    ? query.OrderByDescending(x => x.Id)
+                    : query.OrderBy(x => x.Id)
+            };
+
+            clients = await sortedQuery
+                .Skip(offset)
+                .Take(size)
+                .ToListAsync(ct);
+        }
+
+        return Ok(clients); 
     }
 
     // GET /api/v1/clients/{id}, Python geeft 200 en JSON null bij onbekend ID.

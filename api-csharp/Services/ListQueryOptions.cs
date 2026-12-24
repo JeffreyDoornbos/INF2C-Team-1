@@ -1,4 +1,3 @@
-
 namespace CargoHub.Api.Services;
 
 /// <summary>
@@ -40,8 +39,14 @@ public static class ListQueryOptions
     public static DateTimeOffset StartOfUtcDay(DateOnly date) =>
         new(date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
 
-    public static DateTimeOffset StartOfNextUtcDay(DateOnly date) =>
-        new(date.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+    public static DateTimeOffset StartOfNextUtcDay(DateOnly date)
+{
+    if (date == DateOnly.MaxValue)
+        return DateTimeOffset.MaxValue;
+
+    return new DateTimeOffset(
+        date.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+}
 
     public static int GetOffset(int page, int size) =>
         checked((page - 1) * size);
