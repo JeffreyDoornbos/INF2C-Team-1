@@ -9,12 +9,58 @@ public sealed class ShipmentValidationException(string message) : Exception(mess
 
 public sealed class ShipmentService(CargoHubDbContext db, ShipmentItemStore lines)
 {
-    public async Task<List<ShipmentResponse>> GetShipmentsAsync(CancellationToken ct)
+    public async Task<List<ShipmentResponse>> GetShipmentsAsync(
+        int page,
+        int size,
+        DateOnly? from,
+        DateOnly? to,
+        string sort,
+        string sortBy,
+        CancellationToken ct)
     {
-        var shipments = await db.Set<Shipment>().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct);
-        var items = await db.Set<ShipmentItem>().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct);
+        var query = db.Set<Shipment>().AsNoTracking();
+
+        if (from.HasValue)
+            query = query.Where(x => x.ShipmentDate >= ListQueryOptions.StartOfUtcDay(from.Value));
+
+        if (to.HasValue)
+            query = query.Where(x => x.ShipmentDate < ListQueryOptions.StartOfNextUtcDay(to.Value));
+
+        var descending = ListQueryOptions.IsDescending(sort);
+
+        var ordered = sortBy.ToLowerInvariant() switch
+        {
+            "id" => descending ? query.OrderByDescending(x => x.Id) : query.OrderBy(x => x.Id),
+            "reference" => descending ? query.OrderByDescending(x => x.Reference).ThenBy(x => x.Id) : query.OrderBy(x => x.Reference).ThenBy(x => x.Id),
+            "orderid" => descending ? query.OrderByDescending(x => x.OrderId).ThenBy(x => x.Id) : query.OrderBy(x => x.OrderId).ThenBy(x => x.Id),
+            "shipmentdate" => descending ? query.OrderByDescending(x => x.ShipmentDate).ThenBy(x => x.Id) : query.OrderBy(x => x.ShipmentDate).ThenBy(x => x.Id),
+            "shipmenttype" => descending ? query.OrderByDescending(x => x.ShipmentType).ThenBy(x => x.Id) : query.OrderBy(x => x.ShipmentType).ThenBy(x => x.Id),
+            "shipmentstatus" => descending ? query.OrderByDescending(x => x.ShipmentStatus).ThenBy(x => x.Id) : query.OrderBy(x => x.ShipmentStatus).ThenBy(x => x.Id),
+            "statuschangedat" => descending ? query.OrderByDescending(x => x.StatusChangedAt).ThenBy(x => x.Id) : query.OrderBy(x => x.StatusChangedAt).ThenBy(x => x.Id),
+            "carriername" => descending ? query.OrderByDescending(x => x.CarrierName).ThenBy(x => x.Id) : query.OrderBy(x => x.CarrierName).ThenBy(x => x.Id),
+            "shippingmethod" => descending ? query.OrderByDescending(x => x.ShippingMethod).ThenBy(x => x.Id) : query.OrderBy(x => x.ShippingMethod).ThenBy(x => x.Id),
+            "paymenttype" => descending ? query.OrderByDescending(x => x.PaymentType).ThenBy(x => x.Id) : query.OrderBy(x => x.PaymentType).ThenBy(x => x.Id),
+            "createdat" => descending ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id) : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
+            "updatedat" => descending ? query.OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.Id) : query.OrderBy(x => x.UpdatedAt).ThenBy(x => x.Id),
+            _ => throw new ArgumentException("Invalid shipment sort field.", nameof(sortBy))
+        };
+
+        var shipmentPage = await ordered
+            .Skip(ListQueryOptions.GetOffset(page, size))
+            .Take(size)
+            .ToListAsync(ct);
+
+        var shipmentIds = shipmentPage.Select(x => x.Id).ToArray();
+
+        var items = await db.Set<ShipmentItem>()
+            .AsNoTracking()
+            .Where(x => shipmentIds.Contains(x.ShipmentId))
+            .OrderBy(x => x.Id)
+            .ToListAsync(ct);
+
         var lookup = items.ToLookup(x => x.ShipmentId);
-        return shipments.Select(x => WithItems(x, lookup[x.Id])).ToList();
+
+        return shipmentPage.Select(x => WithItems(x, lookup[x.Id])).ToList();
     }
 
     public async Task<ShipmentResponse?> GetShipmentAsync(int id, CancellationToken ct)
@@ -23,8 +69,35 @@ public sealed class ShipmentService(CargoHubDbContext db, ShipmentItemStore line
         return shipment is null ? null : WithItems(shipment, await lines.GetItemsForShipmentAsync(id, ct));
     }
 
-    public async Task<List<ShipmentLineResponse>> GetItemsInShipmentAsync(int id, CancellationToken ct)
-        => (await lines.GetItemsForShipmentAsync(id, ct)).Select(x => new ShipmentLineResponse(x.ItemId, x.Amount)).ToList();
+    public async Task<List<ShipmentLineResponse>> GetItemsInShipmentAsync(
+        int id,
+        int page,
+        int size,
+        string sort,
+        string sortBy,
+        CancellationToken ct)
+    {
+        var query = db.Set<ShipmentItem>()
+            .AsNoTracking()
+            .Where(x => x.ShipmentId == id);
+
+        var descending = ListQueryOptions.IsDescending(sort);
+
+        var ordered = sortBy.ToLowerInvariant() switch
+        {
+            "id" => descending ? query.OrderByDescending(x => x.Id) : query.OrderBy(x => x.Id),
+            "itemid" => descending ? query.OrderByDescending(x => x.ItemId).ThenBy(x => x.Id) : query.OrderBy(x => x.ItemId).ThenBy(x => x.Id),
+            "amount" => descending ? query.OrderByDescending(x => x.Amount).ThenBy(x => x.Id) : query.OrderBy(x => x.Amount).ThenBy(x => x.Id),
+            _ => throw new ArgumentException("Invalid shipment item sort field.", nameof(sortBy))
+        };
+
+        var items = await ordered
+            .Skip(ListQueryOptions.GetOffset(page, size))
+            .Take(size)
+            .ToListAsync(ct);
+
+        return items.Select(x => new ShipmentLineResponse(x.ItemId, x.Amount)).ToList();
+    }
 
     public async Task<int[]> GetOrderIdsInShipmentAsync(int id, CancellationToken ct)
     {

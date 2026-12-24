@@ -10,18 +10,72 @@ namespace CargoHub.Api.Controllers;
 [Route("api/v1/shipments")]
 public sealed class ShipmentsController(ShipmentService shipments) : ControllerBase
 {
+    /// <summary>
+    /// Gets shipments with pagination, date filtering and sorting.
+    /// </summary>
     [HttpGet]
     [ProducesResponseType(typeof(List<ShipmentResponse>), 200)]
-    public async Task<IActionResult> GetShipments(CancellationToken ct) => Ok(await shipments.GetShipmentsAsync(ct));
+    [ProducesResponseType(typeof(ProblemDetails), 400)]
+    public async Task<IActionResult> GetShipments(
+        [FromQuery] int page = ListQueryOptions.DefaultPage,
+        [FromQuery] int size = ListQueryOptions.DefaultSize,
+        [FromQuery] DateOnly? from = null,
+        [FromQuery] DateOnly? to = null,
+        [FromQuery] string sort = "asc",
+        [FromQuery] string sortBy = "id",
+        CancellationToken ct = default)
+    {
+        var validationError = ListQueryOptions.Validate(page, size, from, to);
+        if (validationError is not null)
+            return BadRequest(new ProblemDetails { Status = 400, Title = validationError });
+
+        if (!ListQueryOptions.IsValidSortDirection(sort))
+            return BadRequest(new ProblemDetails { Status = 400, Title = "The sort parameter must be 'asc' or 'desc'." });
+        var allowedSortFields = new[]
+        {
+            "id", "reference", "orderid", "shipmentdate", "shipmenttype",
+            "shipmentstatus", "statuschangedat", "carriername",
+            "shippingmethod", "paymenttype", "createdat", "updatedat"
+        };
+
+        if (!allowedSortFields.Contains(sortBy, StringComparer.OrdinalIgnoreCase))
+            return BadRequest(new ProblemDetails { Status = 400, Title = "Invalid sortBy parameter." });
+        return Ok(await shipments.GetShipmentsAsync(page, size, from, to, sort, sortBy, ct));
+    }
 
     [HttpGet("{id:int}")]
     [ProducesResponseType(typeof(ShipmentResponse), 200)]
     public async Task<IActionResult> GetShipment(int id, CancellationToken ct)
         => new JsonResult(await shipments.GetShipmentAsync(id, ct)) { StatusCode = 200 };
 
+    /// <summary>
+    /// Gets items in a shipment with pagination and sorting.
+    /// </summary>
     [HttpGet("{id:int}/items")]
     [ProducesResponseType(typeof(List<ShipmentLineResponse>), 200)]
-    public async Task<IActionResult> GetItems(int id, CancellationToken ct) => Ok(await shipments.GetItemsInShipmentAsync(id, ct));
+    [ProducesResponseType(typeof(ProblemDetails), 400)]
+    public async Task<IActionResult> GetItems(
+        int id,
+        [FromQuery] int page = ListQueryOptions.DefaultPage,
+        [FromQuery] int size = ListQueryOptions.DefaultSize,
+        [FromQuery] string sort = "asc",
+        [FromQuery] string sortBy = "id",
+        CancellationToken ct = default)
+    {
+        var validationError = ListQueryOptions.Validate(page, size);
+        if (validationError is not null)
+            return BadRequest(new ProblemDetails { Status = 400, Title = validationError });
+
+        if (!ListQueryOptions.IsValidSortDirection(sort))
+            return BadRequest(new ProblemDetails { Status = 400, Title = "The sort parameter must be 'asc' or 'desc'." });
+
+        var allowedSortFields = new[] { "id", "itemid", "amount" };
+
+        if (!allowedSortFields.Contains(sortBy, StringComparer.OrdinalIgnoreCase))
+            return BadRequest(new ProblemDetails { Status = 400, Title = "Invalid sortBy parameter." });
+
+        return Ok(await shipments.GetItemsInShipmentAsync(id, page, size, sort, sortBy, ct));
+    }
 
     [HttpGet("{id:int}/orders")]
     [ProducesResponseType(typeof(int[]), 200)]

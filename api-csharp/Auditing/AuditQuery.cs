@@ -1,24 +1,63 @@
+
 using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace CargoHub.Api.Auditing;
 
-public sealed record AuditQuery(DateTimeOffset From, DateTimeOffset To, int Page, int Size)
+public sealed record AuditQuery(
+    DateTimeOffset From,
+    DateTimeOffset To,
+    int Page,
+    int Size,
+    string Sort,
+    string SortBy)
 {
-    public static bool TryCreate(string? from, string? to, string? page, string? size, out AuditQuery? query)
+    public static bool IsValidSortBy(string? sortBy) =>
+        sortBy?.ToLowerInvariant() is
+            "timestamp" or "requestid" or "httpmethod" or "endpoint" or
+            "accountid" or "statuscode" or "event" or "durationms";
+
+    public static bool TryCreate(
+        string? from,
+        string? to,
+        string? page,
+        string? size,
+        string? sort,
+        string? sortBy,
+        out AuditQuery? query)
     {
         query = null;
-        if (!Instant(from, out var start) || !Instant(to, out var end) || start > end
-            || end - start > TimeSpan.FromDays(31)) return false;
-        if (!Positive(page, 1, out var p) || !Positive(size, 50, out var s) || s > 200) return false;
-        query = new(start, end, p, s);
+
+        if (!Instant(from, out var start) ||
+            !Instant(to, out var end) ||
+            start > end ||
+            end - start > TimeSpan.FromDays(31))
+            return false;
+
+        if (!Positive(page, 1, out var p) ||
+            !Positive(size, 50, out var s) ||
+            s > 200)
+            return false;
+
+        var direction = sort ?? "asc";
+        var field = sortBy ?? "timestamp";
+
+        if (!direction.Equals("asc", StringComparison.OrdinalIgnoreCase) &&
+            !direction.Equals("desc", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (!IsValidSortBy(field))
+            return false;
+
+        query = new(start, end, p, s, direction.ToLowerInvariant(), field.ToLowerInvariant());
         return true;
     }
 
     private static bool Positive(string? value, int fallback, out int result)
     {
         result = fallback;
-        return value is null || (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out result) && result > 0);
+        return value is null ||
+            (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out result) && result > 0);
     }
 
     private static bool Instant(string? value, out DateTimeOffset result)
@@ -30,5 +69,9 @@ public sealed record AuditQuery(DateTimeOffset From, DateTimeOffset To, int Page
             && Normalize(ref result);
     }
 
-    private static bool Normalize(ref DateTimeOffset value) { value = value.ToUniversalTime(); return true; }
+    private static bool Normalize(ref DateTimeOffset value)
+    {
+        value = value.ToUniversalTime();
+        return true;
+    }
 }

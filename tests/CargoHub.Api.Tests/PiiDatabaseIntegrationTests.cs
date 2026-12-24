@@ -2,7 +2,11 @@ using System.Security.Cryptography;
 using CargoHub.Api.Configuration;
 using CargoHub.Api.Data;
 using CargoHub.Api.Domain;
+using CargoHub.Api.Contracts;
+using CargoHub.Api.Services;
 using CargoHub.Api.Services.Security;
+using CargoHub.Api.Controllers;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Xunit;
@@ -63,6 +67,12 @@ public class PiiDatabaseIntegrationTests
         };
 
         return new PiiEncryptionService(options);
+    }
+
+    private static EmailLookupHashService CreateEmailLookupHashService()
+    {
+        byte[] key = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+        return new EmailLookupHashService(Convert.ToBase64String(key));
     }
 
     [PiiDatabaseFact]
@@ -194,6 +204,286 @@ public class PiiDatabaseIntegrationTests
             command.Parameters.AddWithValue("id", client.Id);
 
             await command.ExecuteNonQueryAsync();
+        }
+    }
+
+    [PiiDatabaseFact]
+    public async Task Clients_AreSortedByDecryptedName()
+    {
+        string connectionString = GetConnectionString();
+        var service = CreateService();
+
+        var options = new DbContextOptionsBuilder<CargoHubDbContext>()
+            .UseNpgsql(connectionString)
+            .Options;
+
+        string suffix = Guid.NewGuid().ToString("N");
+
+        var clients = new List<Client>
+        {
+            new()
+            {
+                Name = $"Charlie-{suffix}",
+                City = "Rotterdam",
+                Country = "Nederland",
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            },
+            new()
+            {
+                Name = $"Alpha-{suffix}",
+                City = "Rotterdam",
+                Country = "Nederland",
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            },
+            new()
+            {
+                Name = $"Bravo-{suffix}",
+                City = "Rotterdam",
+                Country = "Nederland",
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            }
+        };
+
+        try
+        {
+            await using var context =
+                new CargoHubDbContext(options, service);
+
+            await context.Database.EnsureCreatedAsync();
+
+            context.Clients.AddRange(clients);
+            await context.SaveChangesAsync();
+
+            var controller = new ClientsController(context);
+
+            var response = await controller.GetClients(
+                sortBy: "name");
+
+            var okResult = Assert.IsType<OkObjectResult>(response);
+            var result = Assert.IsAssignableFrom<IEnumerable<Client>>(
+                okResult.Value);
+
+            Assert.Equal(
+                new[]
+                {
+                    $"Alpha-{suffix}",
+                    $"Bravo-{suffix}",
+                    $"Charlie-{suffix}"
+                },
+                result.Select(x => x.Name));
+        }
+        finally
+        {
+            await using var cleanupContext =
+                new CargoHubDbContext(options, service);
+
+            var ids = clients
+                .Where(x => x.Id != 0)
+                .Select(x => x.Id)
+                .ToList();
+
+            var records = await cleanupContext.Clients
+                .Where(x => ids.Contains(x.Id))
+                .ToListAsync();
+
+            cleanupContext.Clients.RemoveRange(records);
+            await cleanupContext.SaveChangesAsync();
+        }
+    }
+
+    [PiiDatabaseFact]
+    public async Task Suppliers_AreSortedByDecryptedName()
+    {
+        string connectionString = GetConnectionString();
+        var service = CreateService();
+
+        var options = new DbContextOptionsBuilder<CargoHubDbContext>()
+            .UseNpgsql(connectionString)
+            .Options;
+
+        string suffix = Guid.NewGuid().ToString("N");
+
+        var suppliers = new List<Supplier>
+        {
+            new()
+            {
+                Code = $"C-{suffix}",
+                Name = $"Charlie-{suffix}",
+                City = "Rotterdam",
+                Country = "Nederland",
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            },
+            new()
+            {
+                Code = $"A-{suffix}",
+                Name = $"Alpha-{suffix}",
+                City = "Rotterdam",
+                Country = "Nederland",
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            },
+            new()
+            {
+                Code = $"B-{suffix}",
+                Name = $"Bravo-{suffix}",
+                City = "Rotterdam",
+                Country = "Nederland",
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            }
+        };
+
+        try
+        {
+            await using var context =
+                new CargoHubDbContext(options, service);
+
+            await context.Database.EnsureCreatedAsync();
+
+            context.Suppliers.AddRange(suppliers);
+            await context.SaveChangesAsync();
+
+            var controller = new SuppliersController(context);
+
+            var response = await controller.GetSuppliers(
+                sortBy: "name");
+
+            var okResult = Assert.IsType<OkObjectResult>(response);
+            var result = Assert.IsAssignableFrom<IEnumerable<Supplier>>(
+                okResult.Value);
+
+            Assert.Equal(
+                new[]
+                {
+                    $"Alpha-{suffix}",
+                    $"Bravo-{suffix}",
+                    $"Charlie-{suffix}"
+                },
+                result.Select(x => x.Name));
+        }
+        finally
+        {
+            await using var cleanupContext =
+                new CargoHubDbContext(options, service);
+
+            var ids = suppliers
+                .Where(x => x.Id != 0)
+                .Select(x => x.Id)
+                .ToList();
+
+            var records = await cleanupContext.Suppliers
+                .Where(x => ids.Contains(x.Id))
+                .ToListAsync();
+
+            cleanupContext.Suppliers.RemoveRange(records);
+            await cleanupContext.SaveChangesAsync();
+        }
+    }
+
+    [PiiDatabaseFact]
+    public async Task Accounts_AreSortedByDecryptedName()
+    {
+        string connectionString = GetConnectionString();
+        var service = CreateService();
+        var emailHashService = CreateEmailLookupHashService();
+
+        var options = new DbContextOptionsBuilder<CargoHubDbContext>()
+            .UseNpgsql(connectionString)
+            .Options;
+
+        string suffix = Guid.NewGuid().ToString("N");
+
+        var accounts = new List<Account>
+        {
+            new()
+            {
+                Name = $"Charlie-{suffix}",
+                Email = $"charlie-{suffix}@example.com",
+                Role = "admin",
+                IsActive = true,
+                CreatedAt = DateTimeOffset.UtcNow
+            },
+            new()
+            {
+                Name = $"Alpha-{suffix}",
+                Email = $"alpha-{suffix}@example.com",
+                Role = "admin",
+                IsActive = true,
+                CreatedAt = DateTimeOffset.UtcNow
+            },
+            new()
+            {
+                Name = $"Bravo-{suffix}",
+                Email = $"bravo-{suffix}@example.com",
+                Role = "admin",
+                IsActive = true,
+                CreatedAt = DateTimeOffset.UtcNow
+            }
+        };
+
+        try
+        {
+            await using var context =
+                new CargoHubDbContext(options, service, emailHashService);
+
+            await context.Database.EnsureCreatedAsync();
+
+            context.Accounts.AddRange(accounts);
+            await context.SaveChangesAsync();
+
+            var accountService = new AccountManagementService(context);
+            var controller = new AccountsController(context, accountService);
+
+            controller.ControllerContext = new ControllerContext
+            {
+                HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
+                {
+                    User = new System.Security.Claims.ClaimsPrincipal(
+                        new System.Security.Claims.ClaimsIdentity(
+                        [
+                            new System.Security.Claims.Claim(
+                                System.Security.Claims.ClaimTypes.Role,
+                                "root")
+                        ],
+                        "TestAuthentication"))
+                }
+            };
+
+            var response = await controller.List(sortBy: "name");
+
+            var okResult = Assert.IsType<OkObjectResult>(response.Result);
+            var result = Assert.IsAssignableFrom<IEnumerable<AccountResponse>>(
+                okResult.Value);
+
+            Assert.Equal(
+                new[]
+                {
+                    $"Alpha-{suffix}",
+                    $"Bravo-{suffix}",
+                    $"Charlie-{suffix}"
+                },
+                result.Select(x => x.Name));
+        }
+        finally
+        {
+            await using var cleanupContext =
+                new CargoHubDbContext(options, service, emailHashService);
+
+            var ids = accounts
+                .Where(x => x.Id != 0)
+                .Select(x => x.Id)
+                .ToList();
+
+            var records = await cleanupContext.Accounts
+                .Where(x => ids.Contains(x.Id))
+                .ToListAsync();
+
+            cleanupContext.Accounts.RemoveRange(records);
+            await cleanupContext.SaveChangesAsync();
         }
     }
 

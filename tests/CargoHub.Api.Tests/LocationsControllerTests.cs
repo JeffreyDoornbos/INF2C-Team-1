@@ -47,6 +47,195 @@ public class LocationsControllerTests
         Assert.Equal(2, locations.Count());
     }
 
+
+    // Tests if pagination returns only the requested page.
+    [Fact]
+    public async Task GetLocations_ReturnsRequestedPage()
+    {
+        await using var db = CreateDatabase();
+
+        db.Locations.AddRange(
+            NewLocation(1),
+            NewLocation(2),
+            NewLocation(3));
+
+        await db.SaveChangesAsync();
+
+        var controller = new LocationsController(db);
+        var action = await controller.GetLocations(page: 2, size: 1);
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var locations = Assert.IsAssignableFrom<IEnumerable<Location>>(result.Value);
+
+        var location = Assert.Single(locations);
+        Assert.Equal(2, location.Id);
+    }
+
+    // Tests if locations can be filtered by an inclusive date range.
+    [Fact]
+    public async Task GetLocations_DateFilter_ReturnsMatchingRecords()
+    {
+        await using var db = CreateDatabase();
+
+        var first = NewLocation(1);
+        first.UpdatedAt = new DateTimeOffset(2025, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+        var second = NewLocation(2);
+        second.UpdatedAt = new DateTimeOffset(2025, 1, 2, 12, 0, 0, TimeSpan.Zero);
+
+        var third = NewLocation(3);
+        third.UpdatedAt = new DateTimeOffset(2025, 1, 3, 12, 0, 0, TimeSpan.Zero);
+
+        db.Locations.AddRange(first, second, third);
+        await db.SaveChangesAsync();
+
+        var controller = new LocationsController(db);
+        var action = await controller.GetLocations(
+            from: new DateOnly(2025, 1, 2),
+            to: new DateOnly(2025, 1, 2));
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var locations = Assert.IsAssignableFrom<IEnumerable<Location>>(result.Value);
+
+        var location = Assert.Single(locations);
+        Assert.Equal(2, location.Id);
+    }
+
+    // Tests whether date filtering, sorting and pagination work together.
+    [Fact]
+    public async Task GetLocations_CombinesDateFilterSortingAndPagination()
+    {
+        await using var db = CreateDatabase();
+
+        var first = NewLocation(1);
+        first.UpdatedAt = new DateTimeOffset(2025, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+        var second = NewLocation(2);
+        second.UpdatedAt = new DateTimeOffset(2025, 1, 2, 12, 0, 0, TimeSpan.Zero);
+
+        var third = NewLocation(3);
+        third.UpdatedAt = new DateTimeOffset(2025, 1, 2, 13, 0, 0, TimeSpan.Zero);
+
+        var fourth = NewLocation(4);
+        fourth.UpdatedAt = new DateTimeOffset(2025, 1, 3, 12, 0, 0, TimeSpan.Zero);
+
+        db.Locations.AddRange(first, second, third, fourth);
+        await db.SaveChangesAsync();
+
+        var controller = new LocationsController(db);
+
+        var action = await controller.GetLocations(
+            page: 2,
+            size: 1,
+            from: new DateOnly(2025, 1, 2),
+            to: new DateOnly(2025, 1, 2),
+            sort: "desc",
+            sortBy: "id");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var locations = Assert.IsAssignableFrom<IEnumerable<Location>>(result.Value);
+
+        var location = Assert.Single(locations);
+        Assert.Equal(2, location.Id);
+    }
+
+    // Tests if locations can be sorted by ID in ascending order.
+    [Fact]
+    public async Task GetLocations_SortsByIdAscending()
+    {
+        await using var db = CreateDatabase();
+
+        db.Locations.AddRange(
+            NewLocation(3),
+            NewLocation(1),
+            NewLocation(2));
+
+        await db.SaveChangesAsync();
+
+        var controller = new LocationsController(db);
+        var action = await controller.GetLocations(sort: "asc", sortBy: "id");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var locations = Assert.IsAssignableFrom<IEnumerable<Location>>(result.Value);
+
+        Assert.Equal(new[] { 1, 2, 3 }, locations.Select(x => x.Id));
+    }
+
+    // Tests if locations can be sorted by ID in descending order.
+    [Fact]
+    public async Task GetLocations_SortsByIdDescending()
+    {
+        await using var db = CreateDatabase();
+
+        db.Locations.AddRange(
+            NewLocation(1),
+            NewLocation(3),
+            NewLocation(2));
+
+        await db.SaveChangesAsync();
+
+        var controller = new LocationsController(db);
+        var action = await controller.GetLocations(sort: "desc", sortBy: "id");
+
+        var result = Assert.IsType<OkObjectResult>(action.Result);
+        var locations = Assert.IsAssignableFrom<IEnumerable<Location>>(result.Value);
+
+        Assert.Equal(new[] { 3, 2, 1 }, locations.Select(x => x.Id));
+    }
+
+    // Tests if an invalid page number or page size returns HTTP 400.
+    [Theory]
+    [InlineData(0, 20)]
+    [InlineData(1, 101)]
+    public async Task GetLocations_InvalidPagination_ReturnsBadRequest(int page, int size)
+    {
+        await using var db = CreateDatabase();
+
+        var controller = new LocationsController(db);
+        var action = await controller.GetLocations(page: page, size: size);
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Tests if an invalid date range returns HTTP 400.
+    [Fact]
+    public async Task GetLocations_InvalidDateRange_ReturnsBadRequest()
+    {
+        await using var db = CreateDatabase();
+
+        var controller = new LocationsController(db);
+        var action = await controller.GetLocations(
+            from: new DateOnly(2025, 2, 1),
+            to: new DateOnly(2025, 1, 1));
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Tests if an invalid sort direction returns HTTP 400.
+    [Fact]
+    public async Task GetLocations_InvalidSortDirection_ReturnsBadRequest()
+    {
+        await using var db = CreateDatabase();
+
+        var controller = new LocationsController(db);
+        var action = await controller.GetLocations(sort: "random");
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+    // Tests if an unsupported sort field returns HTTP 400.
+    [Fact]
+    public async Task GetLocations_InvalidSortField_ReturnsBadRequest()
+    {
+        await using var db = CreateDatabase();
+
+        var controller = new LocationsController(db);
+        var action = await controller.GetLocations(sortBy: "password");
+
+        Assert.IsType<BadRequestObjectResult>(action.Result);
+    }
+
+
     // Tests if an existing location can be found by ID.
     [Fact]
     public async Task GetLocation_ReturnsExistingLocation()

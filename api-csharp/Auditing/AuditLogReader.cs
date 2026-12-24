@@ -75,10 +75,51 @@ public sealed class AuditLogReader
         {
             throw new AuditReadException(); // Never return file paths, raw lines or exception messages.
         }
-        var data = matches.OrderBy(x => x.Record.Timestamp, StringComparer.Ordinal)
-            .ThenBy(x => x.Record.RequestId, StringComparer.Ordinal).ThenBy(x => x.Tie, StringComparer.Ordinal)
-            .Skip((int)Math.Min((long)(query.Page - 1) * query.Size, int.MaxValue)).Take(query.Size)
-            .Select(x => x.Record).ToArray();
+        var descending = query.Sort == "desc";
+
+        var ordered = query.SortBy switch
+        {
+            "requestid" => descending
+                ? matches.OrderByDescending(x => x.Record.RequestId, StringComparer.Ordinal)
+                : matches.OrderBy(x => x.Record.RequestId, StringComparer.Ordinal),
+
+            "httpmethod" => descending
+                ? matches.OrderByDescending(x => x.Record.HttpMethod, StringComparer.Ordinal)
+                : matches.OrderBy(x => x.Record.HttpMethod, StringComparer.Ordinal),
+
+            "endpoint" => descending
+                ? matches.OrderByDescending(x => x.Record.Endpoint, StringComparer.Ordinal)
+                : matches.OrderBy(x => x.Record.Endpoint, StringComparer.Ordinal),
+
+            "accountid" => descending
+                ? matches.OrderByDescending(x => Convert.ToString(x.Record.AccountId, CultureInfo.InvariantCulture), StringComparer.Ordinal)
+                : matches.OrderBy(x => Convert.ToString(x.Record.AccountId, CultureInfo.InvariantCulture), StringComparer.Ordinal),
+
+            "statuscode" => descending
+                ? matches.OrderByDescending(x => x.Record.StatusCode)
+                : matches.OrderBy(x => x.Record.StatusCode),
+
+            "event" => descending
+                ? matches.OrderByDescending(x => x.Record.Event, StringComparer.Ordinal)
+                : matches.OrderBy(x => x.Record.Event, StringComparer.Ordinal),
+
+            "durationms" => descending
+                ? matches.OrderByDescending(x => x.Record.DurationMs)
+                : matches.OrderBy(x => x.Record.DurationMs),
+
+            _ => descending
+                ? matches.OrderByDescending(x => x.Record.Timestamp, StringComparer.Ordinal)
+                : matches.OrderBy(x => x.Record.Timestamp, StringComparer.Ordinal)
+        };
+
+        var data = ordered
+            .ThenBy(x => x.Record.Timestamp, StringComparer.Ordinal)
+            .ThenBy(x => x.Record.RequestId, StringComparer.Ordinal)
+            .ThenBy(x => x.Tie, StringComparer.Ordinal)
+            .Skip((int)Math.Min((long)(query.Page - 1) * query.Size, int.MaxValue))
+            .Take(query.Size)
+            .Select(x => x.Record)
+            .ToArray();
         return new AuditPage(data, query.Page, query.Size, matches.Count, (matches.Count + query.Size - 1) / query.Size);
     }
 

@@ -1,5 +1,6 @@
 using CargoHub.Api.Data;
 using CargoHub.Api.Domain;
+using CargoHub.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,17 +18,64 @@ public class ItemsController : ControllerBase
         _context = context;
     }
 
-    // GET /api/v1/items - Retrieve all items with optional query parameter filtering
+    /// <summary>
+    /// Haalt artikelen op met optionele filters, paginering en sortering.
+    /// </summary>
+    /// <param name="itemLineId">Filter op artikelregel-ID.</param>
+    /// <param name="itemGroupId">Filter op artikelgroep-ID.</param>
+    /// <param name="itemTypeId">Filter op artikeltype-ID.</param>
+    /// <param name="supplierId">Filter op leverancier-ID.</param>
+    /// <param name="page">Paginanummer, begint bij 1. Standaard: 1.</param>
+    /// <param name="size">Aantal resultaten per pagina (1 t/m 100). Standaard: 20.</param>
+    /// <param name="from">Optionele begindatum (YYYY-MM-DD), inclusief. Filtert op updated_at.</param>
+    /// <param name="to">Optionele einddatum (YYYY-MM-DD), inclusief. Filtert op updated_at.</param>
+    /// <param name="sort">Sorteerrichting: asc of desc. Standaard: asc.</param>
+    /// <param name="sortBy">Sorteerveld: id, code, createdAt of updatedAt. Standaard: id.</param>
     [HttpGet("api/v1/items")]
     public async Task<ActionResult<IEnumerable<Item>>> GetItems(
         [FromQuery(Name = "item_line")] int? itemLineId,
         [FromQuery(Name = "item_group")] int? itemGroupId,
         [FromQuery(Name = "item_type")] int? itemTypeId,
-        [FromQuery(Name = "supplier")] int? supplierId)
+        [FromQuery(Name = "supplier")] int? supplierId,
+        [FromQuery] int page = 1,
+        [FromQuery] int size = 20,
+        [FromQuery] DateOnly? from = null,
+        [FromQuery] DateOnly? to = null,
+        [FromQuery] string sort = "asc",
+        [FromQuery] string sortBy = "id")
     {
+        var validationError = ListQueryOptions.Validate(page, size, from, to);
+        if (validationError is not null)
+        {
+            return BadRequest(validationError);
+        }
+
+        if (!ListQueryOptions.IsValidSortDirection(sort))
+        {
+            return BadRequest("Sort must be either 'asc' or 'desc'.");
+        }
+
+        var allowedSortFields = new[] { "id", "code", "createdAt", "updatedAt" };
+
+        if (!allowedSortFields.Contains(sortBy, StringComparer.OrdinalIgnoreCase))
+        {
+            return BadRequest("Invalid sort field. Allowed fields are: id, code, createdAt, updatedAt.");
+        }
+
         var query = _context.Items.AsNoTracking().AsQueryable();
 
-        // Apply filters if query parameters are provided
+        if (from.HasValue)
+        {
+            var fromDate = ListQueryOptions.StartOfUtcDay(from.Value);
+            query = query.Where(item => item.UpdatedAt >= fromDate);
+        }
+
+        if (to.HasValue)
+        {
+            var toDateExclusive = ListQueryOptions.StartOfNextUtcDay(to.Value);
+            query = query.Where(item => item.UpdatedAt < toDateExclusive);
+        }
+
         if (itemLineId.HasValue)
         {
             query = query.Where(item => item.ItemLineId == itemLineId.Value);
@@ -48,7 +96,34 @@ public class ItemsController : ControllerBase
             query = query.Where(item => item.SupplierId == supplierId.Value);
         }
 
-        var items = await query.ToListAsync();
+        var descending = ListQueryOptions.IsDescending(sort);
+
+        query = sortBy.ToLowerInvariant() switch
+        {
+            "id" => descending
+                ? query.OrderByDescending(item => item.Id)
+                : query.OrderBy(item => item.Id),
+
+            "code" => descending
+                ? query.OrderByDescending(item => item.Code).ThenBy(item => item.Id)
+                : query.OrderBy(item => item.Code).ThenBy(item => item.Id),
+
+            "createdat" => descending
+                ? query.OrderByDescending(item => item.CreatedAt).ThenBy(item => item.Id)
+                : query.OrderBy(item => item.CreatedAt).ThenBy(item => item.Id),
+
+            "updatedat" => descending
+                ? query.OrderByDescending(item => item.UpdatedAt).ThenBy(item => item.Id)
+                : query.OrderBy(item => item.UpdatedAt).ThenBy(item => item.Id),
+
+            _ => query.OrderBy(item => item.Id)
+        };
+
+        var items = await query
+            .Skip(ListQueryOptions.GetOffset(page, size))
+            .Take(size)
+            .ToListAsync();
+
         return Ok(items);
     }
 
@@ -57,6 +132,7 @@ public class ItemsController : ControllerBase
     public async Task<ActionResult<Item>> GetItem(int id)
     {
         var item = await _context.Items.FindAsync(id);
+
         if (item == null)
         {
             return NotFound();
@@ -65,19 +141,67 @@ public class ItemsController : ControllerBase
         return Ok(item);
     }
 
-    // GET /api/v1/items/{id}/inventory - Retrieve all inventory rows for a specific item
+    // GET /api/v1/items/{id}/inventory - Retrieve paginated and sorted inventory rows for a specific item
     [HttpGet("api/v1/items/{id:int}/inventory")]
-    public async Task<ActionResult<IEnumerable<Inventory>>> GetInventoriesForItem(int id)
+    public async Task<ActionResult<IEnumerable<Inventory>>> GetInventoriesForItem(
+        int id,
+        [FromQuery] int page = 1,
+        [FromQuery] int size = 20,
+        [FromQuery] string sort = "asc",
+        [FromQuery] string sortBy = "id")
     {
+        var validationError = ListQueryOptions.Validate(page, size);
+
+        if (validationError is not null)
+        {
+            return BadRequest(validationError);
+        }
+
+        if (!ListQueryOptions.IsValidSortDirection(sort))
+        {
+            return BadRequest("Sort must be either 'asc' or 'desc'.");
+        }
+
+        var allowedSortFields = new[] { "id", "itemId", "locationId" };
+
+        if (!allowedSortFields.Contains(sortBy, StringComparer.OrdinalIgnoreCase))
+        {
+            return BadRequest("Invalid sort field. Allowed fields are: id, itemId, locationId.");
+        }
+
         var itemExists = await _context.Items.AnyAsync(i => i.Id == id);
+
         if (!itemExists)
         {
             return NotFound();
         }
 
-        var inventories = await _context.Inventories
+        var query = _context.Inventories
             .Where(inv => inv.ItemId == id)
-            .AsNoTracking()
+            .AsNoTracking();
+
+        var descending = ListQueryOptions.IsDescending(sort);
+
+        query = sortBy.ToLowerInvariant() switch
+        {
+            "id" => descending
+                ? query.OrderByDescending(inv => inv.ItemId).ThenBy(inv => inv.LocationId)
+                : query.OrderBy(inv => inv.ItemId).ThenBy(inv => inv.LocationId),
+
+            "itemid" => descending
+                ? query.OrderByDescending(inv => inv.ItemId).ThenBy(inv => inv.LocationId)
+                : query.OrderBy(inv => inv.ItemId).ThenBy(inv => inv.LocationId),
+
+            "locationid" => descending
+                ? query.OrderByDescending(inv => inv.LocationId).ThenBy(inv => inv.ItemId)
+                : query.OrderBy(inv => inv.LocationId).ThenBy(inv => inv.ItemId),
+
+            _ => query.OrderBy(inv => inv.ItemId).ThenBy(inv => inv.LocationId)
+        };
+
+        var inventories = await query
+            .Skip(ListQueryOptions.GetOffset(page, size))
+            .Take(size)
             .ToListAsync();
 
         return Ok(inventories);
@@ -88,6 +212,7 @@ public class ItemsController : ControllerBase
     public async Task<IActionResult> GetInventoryTotalsForItem(int id)
     {
         var itemExists = await _context.Items.AnyAsync(i => i.Id == id);
+
         if (!itemExists)
         {
             return NotFound();
@@ -98,7 +223,6 @@ public class ItemsController : ControllerBase
             .AsNoTracking()
             .ToListAsync();
 
-        // Match Python total calculation logic
         int totalExpected = 0;
         int totalOrdered = 0;
         int totalAllocated = 0;
@@ -109,7 +233,7 @@ public class ItemsController : ControllerBase
             totalExpected += inv.QuantityExpected;
             totalOrdered += inv.QuantityOrdered;
             totalAllocated += inv.QuantityAllocated;
-            totalAvailable += (inv.QuantityOnHand - inv.QuantityAllocated);
+            totalAvailable += inv.QuantityOnHand - inv.QuantityAllocated;
         }
 
         return Ok(new
@@ -121,49 +245,193 @@ public class ItemsController : ControllerBase
         });
     }
 
-    // GET /api/v1/item_lines/{id}/items - Python returns a list of item IDs for a given item line
+    // GET /api/v1/item_lines/{id}/items - Retrieve paginated and sorted item IDs for a given item line
     [HttpGet("api/v1/item_lines/{id:int}/items")]
-    public async Task<ActionResult<IEnumerable<int>>> GetItemsForItemLine(int id)
+    public async Task<ActionResult<IEnumerable<int>>> GetItemsForItemLine(
+        int id,
+        [FromQuery] int page = 1,
+        [FromQuery] int size = 20,
+        [FromQuery] string sort = "asc",
+        [FromQuery] string sortBy = "id")
     {
-        var itemIds = await _context.Items
+        var validationError = ListQueryOptions.Validate(page, size);
+
+        if (validationError is not null)
+        {
+            return BadRequest(validationError);
+        }
+
+        if (!ListQueryOptions.IsValidSortDirection(sort))
+        {
+            return BadRequest("Sort must be either 'asc' or 'desc'.");
+        }
+
+        if (!string.Equals(sortBy, "id", StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest("Invalid sort field. Allowed field is: id.");
+        }
+
+        var query = _context.Items
             .Where(i => i.ItemLineId == id)
+            .AsNoTracking();
+
+        query = ListQueryOptions.IsDescending(sort)
+            ? query.OrderByDescending(i => i.Id)
+            : query.OrderBy(i => i.Id);
+
+        var itemIds = await query
             .Select(i => i.Id)
+            .Skip(ListQueryOptions.GetOffset(page, size))
+            .Take(size)
             .ToListAsync();
 
         return Ok(itemIds);
     }
 
-    // GET /api/v1/item_groups/{id}/items - Python returns a list of item IDs for a given item group
+    // GET /api/v1/item_groups/{id}/items - Retrieve paginated and sorted item IDs for a given item group
     [HttpGet("api/v1/item_groups/{id:int}/items")]
-    public async Task<ActionResult<IEnumerable<int>>> GetItemsItemGroup(int id)
+    public async Task<ActionResult<IEnumerable<int>>> GetItemsItemGroup(
+        int id,
+        [FromQuery] int page = 1,
+        [FromQuery] int size = 20,
+        [FromQuery] string sort = "asc",
+        [FromQuery] string sortBy = "id")
     {
-        var itemIds = await _context.Items
+        var validationError = ListQueryOptions.Validate(page, size);
+
+        if (validationError is not null)
+        {
+            return BadRequest(validationError);
+        }
+
+        if (!ListQueryOptions.IsValidSortDirection(sort))
+        {
+            return BadRequest("Sort must be either 'asc' or 'desc'.");
+        }
+
+        if (!string.Equals(sortBy, "id", StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest("Invalid sort field. Allowed field is: id.");
+        }
+
+        var query = _context.Items
             .Where(i => i.ItemGroupId == id)
+            .AsNoTracking();
+
+        query = ListQueryOptions.IsDescending(sort)
+            ? query.OrderByDescending(i => i.Id)
+            : query.OrderBy(i => i.Id);
+
+        var itemIds = await query
             .Select(i => i.Id)
+            .Skip(ListQueryOptions.GetOffset(page, size))
+            .Take(size)
             .ToListAsync();
 
         return Ok(itemIds);
     }
 
-    // GET /api/v1/item_types/{id}/items - Python returns a list of item IDs for a given item type
+    // GET /api/v1/item_types/{id}/items - Retrieve paginated and sorted item IDs for a given item type
     [HttpGet("api/v1/item_types/{id:int}/items")]
-    public async Task<ActionResult<IEnumerable<int>>> GetItemsForItemType(int id)
+    public async Task<ActionResult<IEnumerable<int>>> GetItemsForItemType(
+        int id,
+        [FromQuery] int page = 1,
+        [FromQuery] int size = 20,
+        [FromQuery] string sort = "asc",
+        [FromQuery] string sortBy = "id")
     {
-        var itemIds = await _context.Items
+        var validationError = ListQueryOptions.Validate(page, size);
+
+        if (validationError is not null)
+        {
+            return BadRequest(validationError);
+        }
+
+        if (!ListQueryOptions.IsValidSortDirection(sort))
+        {
+            return BadRequest("Sort must be either 'asc' or 'desc'.");
+        }
+
+        if (!string.Equals(sortBy, "id", StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest("Invalid sort field. Allowed field is: id.");
+        }
+
+        var query = _context.Items
             .Where(i => i.ItemTypeId == id)
+            .AsNoTracking();
+
+        query = ListQueryOptions.IsDescending(sort)
+            ? query.OrderByDescending(i => i.Id)
+            : query.OrderBy(i => i.Id);
+
+        var itemIds = await query
             .Select(i => i.Id)
+            .Skip(ListQueryOptions.GetOffset(page, size))
+            .Take(size)
             .ToListAsync();
 
         return Ok(itemIds);
     }
 
-    // GET /api/v1/suppliers/{id}/items - Python returns complete item objects for a given supplier
+    // GET /api/v1/suppliers/{id}/items - Retrieve paginated and sorted item objects for a given supplier
     [HttpGet("api/v1/suppliers/{id:int}/items")]
-    public async Task<ActionResult<IEnumerable<Item>>> GetItemsForSupplier(int id)
+    public async Task<ActionResult<IEnumerable<Item>>> GetItemsForSupplier(
+        int id,
+        [FromQuery] int page = 1,
+        [FromQuery] int size = 20,
+        [FromQuery] string sort = "asc",
+        [FromQuery] string sortBy = "id")
     {
-        var items = await _context.Items
+        var validationError = ListQueryOptions.Validate(page, size);
+
+        if (validationError is not null)
+        {
+            return BadRequest(validationError);
+        }
+
+        if (!ListQueryOptions.IsValidSortDirection(sort))
+        {
+            return BadRequest("Sort must be either 'asc' or 'desc'.");
+        }
+
+        var allowedSortFields = new[] { "id", "code", "createdAt", "updatedAt" };
+
+        if (!allowedSortFields.Contains(sortBy, StringComparer.OrdinalIgnoreCase))
+        {
+            return BadRequest("Invalid sort field. Allowed fields are: id, code, createdAt, updatedAt.");
+        }
+
+        var query = _context.Items
             .Where(i => i.SupplierId == id)
-            .AsNoTracking()
+            .AsNoTracking();
+
+        var descending = ListQueryOptions.IsDescending(sort);
+
+        query = sortBy.ToLowerInvariant() switch
+        {
+            "id" => descending
+                ? query.OrderByDescending(i => i.Id)
+                : query.OrderBy(i => i.Id),
+
+            "code" => descending
+                ? query.OrderByDescending(i => i.Code).ThenBy(i => i.Id)
+                : query.OrderBy(i => i.Code).ThenBy(i => i.Id),
+
+            "createdat" => descending
+                ? query.OrderByDescending(i => i.CreatedAt).ThenBy(i => i.Id)
+                : query.OrderBy(i => i.CreatedAt).ThenBy(i => i.Id),
+
+            "updatedat" => descending
+                ? query.OrderByDescending(i => i.UpdatedAt).ThenBy(i => i.Id)
+                : query.OrderBy(i => i.UpdatedAt).ThenBy(i => i.Id),
+
+            _ => query.OrderBy(i => i.Id)
+        };
+
+        var items = await query
+            .Skip(ListQueryOptions.GetOffset(page, size))
+            .Take(size)
             .ToListAsync();
 
         return Ok(items);
@@ -173,14 +441,12 @@ public class ItemsController : ControllerBase
     [HttpPost("api/v1/items")]
     public async Task<ActionResult<Item>> AddItem([FromBody] Item item)
     {
-        // Set creation and modification timestamps
         item.CreatedAt = DateTimeOffset.UtcNow;
         item.UpdatedAt = DateTimeOffset.UtcNow;
 
         _context.Items.Add(item);
         await _context.SaveChangesAsync();
 
-        // Return HTTP 201 Created to preserve Python route contract
         return StatusCode(201, item);
     }
 
@@ -189,12 +455,12 @@ public class ItemsController : ControllerBase
     public async Task<IActionResult> UpdateItem(int id, [FromBody] Item updatedItem)
     {
         var existingItem = await _context.Items.FindAsync(id);
+
         if (existingItem == null)
         {
             return NotFound();
         }
 
-        // Apply updated properties
         existingItem.Code = updatedItem.Code;
         existingItem.Description = updatedItem.Description;
         existingItem.Barcode = updatedItem.Barcode;
@@ -222,6 +488,7 @@ public class ItemsController : ControllerBase
     public async Task<IActionResult> DeleteItem(int id)
     {
         var item = await _context.Items.FindAsync(id);
+
         if (item == null)
         {
             return NotFound();

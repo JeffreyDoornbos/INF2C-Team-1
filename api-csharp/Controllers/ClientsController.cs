@@ -1,5 +1,6 @@
 using CargoHub.Api.Data;
 using CargoHub.Api.Domain;
+using CargoHub.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,10 +11,102 @@ namespace CargoHub.Api.Controllers;
 [Route("api/v1/clients")]
 public sealed class ClientsController(CargoHubDbContext context) : ControllerBase
 {
-    // GET /api/v1/clients
+    
+    // GET /api/v1/clients - Retrieve clients with pagination, filtering and sorting
     [HttpGet]
-    public async Task<IActionResult> GetClients(CancellationToken ct)
-        => Ok(await context.Clients.AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct));
+    public async Task<IActionResult> GetClients(
+        [FromQuery] int page = 1,
+        [FromQuery] int size = 20,
+        [FromQuery] DateOnly? from = null,
+        [FromQuery] DateOnly? to = null,
+        [FromQuery] string sort = "asc",
+        [FromQuery] string sortBy = "id",
+        CancellationToken ct = default)
+    {
+        var validationError = ListQueryOptions.Validate(page, size, from, to);
+        if (validationError is not null)
+            return BadRequest(validationError);
+
+        if (!ListQueryOptions.IsValidSortDirection(sort))
+            return BadRequest("Sort must be either 'asc' or 'desc'.");
+
+        var allowedSortFields = new[]
+        {
+            "id", "name", "city", "country", "createdAt", "updatedAt"
+        };
+
+        if (!allowedSortFields.Contains(sortBy, StringComparer.OrdinalIgnoreCase))
+            return BadRequest("Invalid sort field.");
+
+        var query = context.Clients
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (from.HasValue)
+            query = query.Where(x => x.UpdatedAt >= ListQueryOptions.StartOfUtcDay(from.Value));
+
+        if (to.HasValue)
+            query = query.Where(x => x.UpdatedAt < ListQueryOptions.StartOfNextUtcDay(to.Value));
+
+        var descending = ListQueryOptions.IsDescending(sort);
+        var offset = ListQueryOptions.GetOffset(page, size);
+
+        List<Client> clients;
+
+        if (sortBy.Equals("name", StringComparison.OrdinalIgnoreCase)
+            || sortBy.Equals("city", StringComparison.OrdinalIgnoreCase)
+            || sortBy.Equals("country", StringComparison.OrdinalIgnoreCase))
+        {
+            // Eerst ophalen en ontsleutelen, daarna sorteren op de oorspronkelijke waarden.
+            var filteredClients = await query.ToListAsync(ct);
+
+            IEnumerable<Client> sortedClients = sortBy.ToLowerInvariant() switch
+            {
+                "name" => descending
+                    ? filteredClients.OrderByDescending(x => x.Name, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id)
+                    : filteredClients.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id),
+
+                "city" => descending
+                    ? filteredClients.OrderByDescending(x => x.City, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id)
+                    : filteredClients.OrderBy(x => x.City, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id),
+
+                "country" => descending
+                    ? filteredClients.OrderByDescending(x => x.Country, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id)
+                    : filteredClients.OrderBy(x => x.Country, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id),
+
+                _ => filteredClients.OrderBy(x => x.Id)
+            };
+
+            clients = sortedClients
+                .Skip(offset)
+                .Take(size)
+                .ToList();
+        }
+        else
+        {
+            var sortedQuery = sortBy.ToLowerInvariant() switch
+            {
+                "createdat" => descending
+                    ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id)
+                    : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
+
+                "updatedat" => descending
+                    ? query.OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.Id)
+                    : query.OrderBy(x => x.UpdatedAt).ThenBy(x => x.Id),
+
+                _ => descending
+                    ? query.OrderByDescending(x => x.Id)
+                    : query.OrderBy(x => x.Id)
+            };
+
+            clients = await sortedQuery
+                .Skip(offset)
+                .Take(size)
+                .ToListAsync(ct);
+        }
+
+        return Ok(clients); 
+    }
 
     // GET /api/v1/clients/{id}, Python geeft 200 en JSON null bij onbekend ID.
     [HttpGet("{id:int}")]

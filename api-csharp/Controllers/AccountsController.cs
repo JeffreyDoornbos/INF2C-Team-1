@@ -17,14 +17,116 @@ public sealed class AccountsController(CargoHubDbContext db, AccountManagementSe
 {
     private string Role => User.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
 
-    /// <summary>Toont alleen accounts van het toegestane type, inclusief gedeactiveerde accounts voor beheer.</summary>
+    /// <summary>Toont accounts van het toegestane type met paginering, filtering en sortering.</summary>
     [HttpGet]
     [ProducesResponseType<IEnumerable<AccountResponse>>(200)]
-    public async Task<ActionResult<IEnumerable<AccountResponse>>> List(CancellationToken ct)
+    public async Task<ActionResult<IEnumerable<AccountResponse>>> List(
+        [FromQuery] int page = 1,
+        [FromQuery] int size = 20,
+        [FromQuery] DateOnly? from = null,
+        [FromQuery] DateOnly? to = null,
+        [FromQuery] string sort = "asc",
+        [FromQuery] string sortBy = "id",
+        CancellationToken ct = default)
     {
+        var validationError = ListQueryOptions.Validate(page, size, from, to);
+        if (validationError is not null)
+        {
+            return BadRequest(validationError);
+        }
+
+        if (!ListQueryOptions.IsValidSortDirection(sort))
+        {
+            return BadRequest("Sort must be either 'asc' or 'desc'.");
+        }
+
+        var allowedSortFields = new[] { "id", "name", "email", "createdAt" };
+        if (!allowedSortFields.Contains(sortBy, StringComparer.OrdinalIgnoreCase))
+        {
+            return BadRequest("Invalid sort field. Allowed fields are: id, name, email, createdAt.");
+        }
+
         var managedRole = AccessRules.ManagedAccountRole(Role);
-        return Ok(await db.Accounts.AsNoTracking().Where(x => x.Role == managedRole).OrderBy(x => x.Id)
-            .Select(x => new AccountResponse(x.Id, x.Name, x.Email, x.Role, x.IsActive, x.CreatedAt)).ToListAsync(ct));
+
+        var query = db.Accounts
+            .AsNoTracking()
+            .Where(x => x.Role == managedRole);
+
+        if (from.HasValue)
+        {
+            var fromDate = ListQueryOptions.StartOfUtcDay(from.Value);
+            query = query.Where(x => x.CreatedAt >= fromDate);
+        }
+
+        if (to.HasValue)
+        {
+            var toDateExclusive = ListQueryOptions.StartOfNextUtcDay(to.Value);
+            query = query.Where(x => x.CreatedAt < toDateExclusive);
+        }
+
+        var descending = ListQueryOptions.IsDescending(sort);
+        var offset = ListQueryOptions.GetOffset(page, size);
+
+        List<Account> accountsToReturn;
+
+        if (sortBy.Equals("name", StringComparison.OrdinalIgnoreCase)
+            || sortBy.Equals("email", StringComparison.OrdinalIgnoreCase))
+        {
+            // Haal de gefilterde accounts op zodat EF Core de versleutelde
+            // velden eerst kan ontsleutelen voordat we erop sorteren.
+            var filteredAccounts = await query.ToListAsync(ct);
+
+            IEnumerable<Account> sortedAccounts = sortBy.ToLowerInvariant() switch
+            {
+                "name" => descending
+                    ? filteredAccounts
+                        .OrderByDescending(x => x.Name, StringComparer.OrdinalIgnoreCase)
+                        .ThenBy(x => x.Id)
+                    : filteredAccounts
+                        .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+                        .ThenBy(x => x.Id),
+
+                "email" => descending
+                    ? filteredAccounts
+                        .OrderByDescending(x => x.Email, StringComparer.OrdinalIgnoreCase)
+                        .ThenBy(x => x.Id)
+                    : filteredAccounts
+                        .OrderBy(x => x.Email, StringComparer.OrdinalIgnoreCase)
+                        .ThenBy(x => x.Id),
+
+                _ => filteredAccounts.OrderBy(x => x.Id)
+            };
+
+            accountsToReturn = sortedAccounts
+                .Skip(offset)
+                .Take(size)
+                .ToList();
+        }
+        else
+        {
+            var sortedQuery = descending
+                ? query.OrderByDescending(x => x.Id)
+                : query.OrderBy(x => x.Id);
+
+            if (sortBy.Equals("createdAt", StringComparison.OrdinalIgnoreCase))
+            {
+                sortedQuery = descending
+                    ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id)
+                    : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id);
+            }
+
+            accountsToReturn = await sortedQuery
+                .Skip(offset)
+                .Take(size)
+                .ToListAsync(ct);
+        }
+
+        var result = accountsToReturn
+            .Select(x => new AccountResponse(
+                x.Id, x.Name, x.Email, x.Role, x.IsActive, x.CreatedAt))
+            .ToList();
+
+        return Ok(result);
     }
 
     /// <summary>Haalt één account op binnen de beheerscope van de aanvrager.</summary>
